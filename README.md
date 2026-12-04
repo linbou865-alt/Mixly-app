@@ -30,6 +30,30 @@ Cara manual: `git tag v1.0.0 && git push origin v1.0.0`.
 
 Pertama kali push, GitHub minta login lewat browser atau token. Ikuti saja jendelanya.
 
+## Update otomatis (repo privat)
+
+Repo privat, jadi app tidak bisa baca GitHub Releases. Update lewat server sendiri di Wispbyte:
+**https://mixly.wisp.uno**
+
+Alur: push ke GitHub, Actions build APK, lalu kirim APK ke server (`POST /publish`). App cek `https://mixly.wisp.uno/update.json` (4 detik setelah dibuka, atau **Pengaturan > Cek update**). Kalau `versionCode` server lebih besar, app unduh `Mixly.apk`, cek sha256, lalu buka installer.
+
+### Pasang server di Wispbyte
+
+1. Buat server Node.js di https://wispbyte.com. Upload isi `mixly-server.zip` (`server.js`, `package.json`).
+2. Set env `MIXLY_TOKEN` ke string acak panjang (rahasia). Start command: `node server.js`. Port dibaca dari `SERVER_PORT` atau `PORT`.
+3. Arahkan domain `mixly.wisp.uno` ke server itu. Tes: buka `https://mixly.wisp.uno/health`.
+4. Di GitHub repo: Settings > Secrets and variables > Actions > New secret, nama `MIXLY_TOKEN`, isi sama dengan di server.
+5. Push ke `main` atau tag `v*`. Step "Kirim APK ke server update" mengirim APK. `versionCode` = nomor run Actions, jadi selalu naik.
+
+Upload manual (tanpa Actions):
+`curl --fail-with-body -X POST -H "Authorization: Bearer TOKEN" --data-binary @Mixly.apk "https://mixly.wisp.uno/publish?versionCode=20&versionName=1.0.20&notes=Perbaikan"`
+
+Catatan:
+- Server tolak `versionCode` yang tidak lebih besar dari yang sekarang.
+- APK baru harus ditandatangani key yang sama (`mixly-debug.keystore` atau secret keystore), kalau tidak Android menolak menimpa.
+- Pertama kali update, Android minta izin "pasang app tidak dikenal" untuk Mixly.
+- Data server ada di folder `data/` (disk Wispbyte). Jangan hapus kecuali mau reset.
+
 ## Tanda tangan (opsional)
 
 Tanpa secret, APK ditandatangani debug key. Bisa dipasang, tapi tidak cocok untuk Play Store.

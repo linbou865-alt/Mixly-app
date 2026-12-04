@@ -1075,8 +1075,17 @@ const views = {
         <div class="item">${icon("history")}<span class="grow">Lama tampil<small>Sebentar: hilang sendiri. Selalu: tetap ada saat memutar.</small></span><div class="seg" style="margin:0">${sg("isl-mode", "brief", mode, "Sebentar")}${sg("isl-mode", "always", mode, "Selalu")}</div></div>
         ${item("plus", "Tambah widget ke layar utama", "Pemutar kecil dengan tombol putar, jeda, lanjut", `data-act="widget-pin"`)}</div>`;
     })() : "";
+    const updCard = (window.Android && typeof window.Android.checkUpdate === "function") ? (() => {
+      let v = {}; try { v = JSON.parse(window.Android.appVersion()); } catch { /* abaikan */ }
+      const u = UPD, ver = v.name ? "Versi " + v.name : "";
+      if (u.state === "available") return `<div class="card group">${item("cloud", "Update tersedia: " + (u.name || ""), u.notes || "Ketuk untuk unduh dan pasang", `data-act="upd-go"`)}</div>`;
+      if (u.state === "downloading") return `<div class="card group"><div class="item">${icon("cloud")}<span class="grow">Mengunduh update… ${u.pct || 0}%<small>Jangan tutup app</small></span></div></div>`;
+      if (u.state === "need_permission") return `<div class="card group">${item("info", "Beri izin pasang app", "Izinkan Mixly memasang update, lalu kembali ke app", `data-act="upd-go"`)}</div>`;
+      const sub = u.state === "checking" ? "Mengecek…" : u.state === "error" ? "Gagal cek: " + (u.msg || "") : u.state === "none" ? "Sudah versi terbaru" : ver;
+      return `<div class="card group">${item("cloud", "Cek update", sub, `data-act="upd-check"`)}</div>`;
+    })() : "";
     return `<h1>Pengaturan</h1>
-      <div class="card group"><div class="item">${icon("palette")}<span class="grow">Tampilan<small>Terang, gelap, hitam pekat, atau ikut sistem</small></span><div class="seg" style="margin:0">${th("auto", "Sistem")}${th("light", "Terang")}${th("dark", "Gelap")}${th("black", "Hitam")}</div></div>
+      ${updCard}<div class="card group"><div class="item">${icon("palette")}<span class="grow">Tampilan<small>Terang, gelap, hitam pekat, atau ikut sistem</small></span><div class="seg" style="margin:0">${th("auto", "Sistem")}${th("light", "Terang")}${th("dark", "Gelap")}${th("black", "Hitam")}</div></div>
       <div class="item">${icon("cloud")}<span class="grow">Sumber musik<small>YouTube Music memutar lagu penuh (hanya di app). Audius lagu penuh. iTunes hanya preview 30 detik.</small></span><div class="seg" style="margin:0">${window.Android ? sr("ytm", "YouTube Music") : ""}${sr("audius", "Audius")}${sr("itunes", "iTunes")}</div></div>
       <div class="item">${icon("play")}<span class="grow">Kecepatan putar<small>Nada tetap sama</small></span><div class="seg" style="margin:0">${[0.75, 1, 1.25, 1.5].map((v) => `<button class="${(S.rate || 1) === v ? "on" : ""}" data-act="rate" data-v="${v}">${v}×</button>`).join("")}</div></div>
       <div class="item">${icon("history")}<span class="grow">Riwayat putar<small>Mati = lagu tidak dicatat ke riwayat dan statistik</small></span><div class="seg" style="margin:0"><button class="${S.pauseHist ? "" : "on"}" data-act="pause-hist" data-v="0">Nyala</button><button class="${S.pauseHist ? "on" : ""}" data-act="pause-hist" data-v="1">Mati</button></div></div>
@@ -1598,6 +1607,8 @@ document.addEventListener("click", (e) => {
     case "pl-new": newPlFlow(); break;
     case "fab": openFabMenu(el); break;
     case "pl-import": openImp(); break;
+    case "upd-check": UPD = { state: "checking" }; window.Android.checkUpdate(); rerender(); break;
+    case "upd-go": window.Android.startUpdate(); UPD = { ...UPD, state: "downloading", pct: 0 }; rerender(); break;
     case "isl-on": window.Android.setIsland(d.v === "1"); rerender(); break;
     case "isl-mode": window.Android.setIslandMode(d.v); rerender(); break;
     case "isl-perm": window.Android.openOverlaySettings(); break;
@@ -1714,6 +1725,18 @@ $("#files").addEventListener("change", (e) => {
 function applyTheme() { const r = document.documentElement; r.dataset.theme = S.theme === "black" ? "dark" : S.theme; if (S.theme === "black") r.dataset.black = "1"; else delete r.dataset.black; }
 
 /* ---------- start ---------- */
+/* ---------- update app (hanya di Android) ---------- */
+var UPD = {};
+window.mixlyUpdate = (json) => {
+  let e; try { e = JSON.parse(json); } catch { return; }
+  const was = UPD.state;
+  UPD = e;
+  if (e.state === "available" && was !== "available") toast("Update " + (e.name || "baru") + " tersedia. Buka Pengaturan.");
+  if (e.state === "error" && was === "downloading") toast("Update gagal: " + (e.msg || ""));
+  if (route.name === "pengaturan") rerender();
+};
+if (window.Android && typeof window.Android.checkUpdate === "function") setTimeout(() => window.Android.checkUpdate(), 4000);
+
 applyTheme();
 applyVolume();
 renderSideLib();

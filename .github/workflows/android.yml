@@ -71,6 +71,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
         run: gradle assembleRelease --no-daemon
 
       - name: Ganti nama APK
@@ -80,6 +81,25 @@ jobs:
         with:
           name: Mixly-apk
           path: Mixly.apk
+
+      # Repo privat: update app diambil dari server sendiri, bukan GitHub Releases.
+      # Aktif kalau secret MIXLY_TOKEN ada. Server: https://mixly.wisp.uno
+      - name: Kirim APK ke server update
+        if: github.event_name != 'pull_request'
+        env:
+          MIXLY_TOKEN: ${{ secrets.MIXLY_TOKEN }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$MIXLY_TOKEN" ]; then echo "MIXLY_TOKEN kosong. Lewati."; exit 0; fi
+          curl --fail-with-body -sS -m 600 -X POST \
+            -H "Authorization: Bearer $MIXLY_TOKEN" \
+            --data-binary @Mixly.apk \
+            -G "https://mixly.wisp.uno/publish" \
+            --data-urlencode "versionCode=$VERSION_CODE" \
+            --data-urlencode "versionName=$VERSION_NAME" \
+            --data-urlencode "notes=$(printf '%s' "$NOTES" | head -n1 | cut -c1-200)"
 
       - name: Rilis (kalau tag v*)
         if: startsWith(github.ref, 'refs/tags/v')

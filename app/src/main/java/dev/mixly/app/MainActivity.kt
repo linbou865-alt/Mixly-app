@@ -106,6 +106,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         Island.onAppVisible(applicationContext, true)
+        Updater.retryInstall(applicationContext)
     }
 
     override fun onStop() {
@@ -192,6 +193,22 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun nativeVersion(): String = Native.nativeVersion()
+
+        /** Versi app terpasang, JSON: {"code":12,"name":"1.0.12"}. */
+        @JavascriptInterface
+        fun appVersion(): String =
+            org.json.JSONObject()
+                .put("code", Updater.currentCode(applicationContext))
+                .put("name", Updater.currentName(applicationContext))
+                .toString()
+
+        /** Cek https://mixly.wisp.uno/update.json. Hasil lewat window.mixlyUpdate(). */
+        @JavascriptInterface
+        fun checkUpdate() = Updater.check(applicationContext)
+
+        /** Unduh APK baru lalu buka installer. */
+        @JavascriptInterface
+        fun startUpdate() = Updater.download(applicationContext)
     }
 
     companion object {
