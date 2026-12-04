@@ -93,13 +93,22 @@ jobs:
           NOTES: ${{ github.event.head_commit.message }}
         run: |
           if [ -z "$MIXLY_TOKEN" ]; then echo "MIXLY_TOKEN kosong. Lewati."; exit 0; fi
+          QUERY=$(python3 - <<'PY'
+          import os, urllib.parse
+          notes = (os.environ.get("NOTES") or "").splitlines()
+          notes = notes[0][:200] if notes else ""
+          print(urllib.parse.urlencode({
+              "versionCode": os.environ["VERSION_CODE"],
+              "versionName": os.environ["VERSION_NAME"],
+              "notes": notes,
+          }))
+          PY
+          )
           curl --fail-with-body -sS -m 600 -X POST \
             -H "Authorization: Bearer $MIXLY_TOKEN" \
+            -H "Content-Type: application/octet-stream" \
             --data-binary @Mixly.apk \
-            -G "https://mixly.wisp.uno/publish" \
-            --data-urlencode "versionCode=$VERSION_CODE" \
-            --data-urlencode "versionName=$VERSION_NAME" \
-            --data-urlencode "notes=$(printf '%s' "$NOTES" | head -n1 | cut -c1-200)"
+            "https://mixly.wisp.uno/publish?$QUERY"
 
       - name: Rilis (kalau tag v*)
         if: startsWith(github.ref, 'refs/tags/v')
