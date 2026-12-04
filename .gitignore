@@ -3,6 +3,7 @@ build/
 local.properties
 *.jks
 *.keystore
+!app/mixly-debug.keystore
 rust/target/
 rust/Cargo.lock.bak
 app/src/main/jniLibs/

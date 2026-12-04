@@ -15,7 +15,7 @@ android {
         versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
     }
 
-    // Kalau secret keystore ada, pakai itu. Kalau tidak, tanda tangan pakai debug key
+    // Kalau secret keystore ada, pakai itu. Kalau tidak, pakai key tetap di repo
     // supaya APK tetap bisa dipasang.
     signingConfigs {
         create("release") {
@@ -26,7 +26,12 @@ android {
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
             } else {
-                initWith(getByName("debug"))
+                // Key tetap di repo (app/mixly-debug.keystore). Semua build tanda tangannya sama,
+                // jadi update APK bisa menimpa versi lama. Bukan untuk Play Store.
+                storeFile = file("mixly-debug.keystore")
+                storePassword = "android"
+                keyAlias = "mixly"
+                keyPassword = "android"
             }
         }
     }
