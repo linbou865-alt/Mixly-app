@@ -72,7 +72,13 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
-        run: gradle assembleRelease --no-daemon
+        run: |
+          for i in 1 2 3; do
+            gradle assembleRelease --no-daemon && exit 0
+            echo "Build gagal (percobaan $i/3). Coba lagi setelah jeda..."
+            sleep $((i * 30))
+          done
+          exit 1
 
       - name: Ganti nama APK
         run: cp app/build/outputs/apk/release/app-release.apk Mixly.apk
