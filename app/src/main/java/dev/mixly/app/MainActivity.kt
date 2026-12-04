@@ -152,6 +152,18 @@ class MainActivity : Activity() {
             )
         }
 
+        /** Seperti stateFull, plus status acak dan suka untuk tombol di lock screen. */
+        @JavascriptInterface
+        fun stateMedia(
+            title: String, artist: String, playing: Boolean, cover: String,
+            posMs: Double, durMs: Double, shuffle: Boolean, liked: Boolean
+        ) {
+            PlaybackService.update(
+                applicationContext,
+                Track(title, artist, playing, cover, posMs.toLong(), durMs.toLong(), System.currentTimeMillis(), shuffle, liked)
+            )
+        }
+
         @JavascriptInterface
         fun canOverlay(): Boolean = Island.canOverlay(applicationContext)
 
@@ -177,6 +189,28 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun setIslandMode(mode: String) = Island.setMode(applicationContext, mode)
+
+        /** Semua pengaturan Dynamic Island sebagai JSON. */
+        @JavascriptInterface
+        fun islandCfg(): String = Island.cfgJson(applicationContext)
+
+        /** Ubah satu pengaturan Dynamic Island. Nilai dikirim sebagai teks. */
+        @JavascriptInterface
+        fun setIslandOpt(key: String, value: String) = Island.setOpt(applicationContext, key, value)
+
+        @JavascriptInterface
+        fun resetIsland() = Island.reset(applicationContext)
+
+        /** Tampilkan island sebentar untuk mencoba pengaturan (expanded = kartu besar). */
+        @JavascriptInterface
+        fun islandPreview(expanded: Boolean) = Island.preview(applicationContext, expanded)
+
+        /** Baris lirik yang sedang jalan, untuk island. */
+        @JavascriptInterface
+        fun islandLyric(line: String) = Island.setLyric(applicationContext, line)
+
+        @JavascriptInterface
+        fun islandNeedsLyric(): Boolean = Island.needsLyric(applicationContext)
 
         /** Minta peluncur memasang widget. Balik false kalau peluncur tidak mendukung. */
         @JavascriptInterface

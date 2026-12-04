@@ -10,7 +10,9 @@ data class Track(
     val cover: String,
     val posMs: Long,
     val durMs: Long,
-    val at: Long
+    val at: Long,
+    val shuffle: Boolean = false,
+    val liked: Boolean = false
 ) {
     companion object {
         val EMPTY = Track("", "", false, "", 0L, 0L, 0L)

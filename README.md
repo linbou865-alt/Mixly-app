@@ -82,9 +82,16 @@ Di app Android, sumber utama sekarang YouTube Music, sama seperti APK lama.
 
 ## Dynamic Island dan widget
 
-- **Dynamic Island** (`Island.kt`): pil kecil di atas layar saat lagu berganti dan app tidak terlihat. Ketuk untuk membesar (sampul, progres, tombol), geser ke atas untuk menutup. Perlu izin "tampil di atas app lain" (Pengaturan > Dynamic Island).
-- **Widget** (`MixlyWidget.kt`): pemutar kecil di layar utama. Tambah lewat Pengaturan > "Tambah widget" atau tahan layar utama > Widget > Mixly.
-- Data lagu dikirim dari `web/android-bridge.js` lewat `Android.stateFull(...)`.
+- **Dynamic Island** (`Island.kt`): pil kecil di atas layar saat lagu berganti dan app tidak terlihat. Perlu izin "tampil di atas app lain".
+- Semua diatur di **Pengaturan > Dynamic Island dan widget** (5 tab). Setiap perubahan langsung dicoba di layar.
+  - **Gaya**: solid/kaca, ukuran, lebar, tinggi, lengkung, opasitas, ukuran teks, warna aksen/teks/border, glow, kilau kaca, blur sampul.
+  - **Isi**: isi pil (judul, artis, judul+artis, lirik), artis/progres/tombol/lirik di kartu, bentuk dan ukuran sampul, sampul berputar, equalizer (batang, titik, gelombang).
+  - **Posisi**: tengah atas, tempel kamera (dengan celah), atau atur sendiri (jarak, geser, layar miring).
+  - **Gerak**: lama tampil, tutup otomatis, aksi ketuk, aksi tekan lama, getar. Geser ke atas selalu menutup.
+  - **Widget**: pasang widget layar utama.
+- Pengaturan disimpan di SharedPreferences `mixly_prefs` (kunci `isl_*`). Jembatan JS: `islandCfg`, `setIslandOpt`, `resetIsland`, `islandPreview`, `islandLyric`.
+- Lirik island diambil `android-bridge.js` dari LRCLIB (cache sama dengan layar penuh).
+- **Widget** (`MixlyWidget.kt`): pemutar kecil di layar utama dengan tombol putar, jeda, lanjut.
 
 ## Push update (Firebase)
 

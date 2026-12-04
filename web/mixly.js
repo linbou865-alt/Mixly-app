@@ -964,7 +964,7 @@ const views = {
   kamu() {
     return `<h1>Kamu</h1>` + streakCard() +
       `<div class="card group">${item("history", "Riwayat", "", `data-act="go" data-to="riwayat"`)}${item("chart", "Statistik dan recap", "", `data-act="go" data-to="statistik"`)}${item("trend", "Tes kecepatan", "Dari klik sampai suara pertama keluar", `data-act="go" data-to="kecepatan"`)}</div>
-      <div class="card group">${item("users", "Dengar bersama", "", `data-act="go" data-to="bersama"`)}${item("eq", "Ekualiser", "", `data-act="go" data-to="ekualiser"`)}</div>
+      <div class="card group">${item("eq", "Ekualiser", "", `data-act="go" data-to="ekualiser"`)}</div>
       <div class="card group">${item("sliders", "Pengaturan", "", `data-act="go" data-to="pengaturan"`)}${item("info", "Tentang", "", `data-act="go" data-to="tentang"`)}</div>`;
   },
 
@@ -1017,14 +1017,6 @@ const views = {
       <p class="note" style="padding:14px 0 0">Ekualiser bekerja untuk file dari Perangkat. Lagu streaming tidak bisa difilter di browser karena aturan CORS.</p></div>`;
   },
 
-  bersama() {
-    return `<h1>Dengar bersama</h1><div class="card" style="padding:26px;max-width:640px;text-align:center">
-      <div style="display:inline-grid;place-items:center;width:88px;height:88px;border-radius:50%;background:var(--soft);color:var(--accent)"><svg class="i" style="width:40px;height:40px"><use href="#i-users"/></svg></div>
-      <h2 style="margin:12px 0 4px">Dengar bersama</h2><p class="muted">Putar musik bersama teman secara real time. Buat sesi untuk jadi host, atau gabung dengan kode.</p>
-      <p class="note">Belum tersedia di versi web.</p>
-      <div style="display:grid;gap:10px;opacity:.5;pointer-events:none"><label class="field" style="width:100%"><input placeholder="Nama pengguna" disabled></label><label class="field" style="width:100%"><input placeholder="Kode sesi" disabled></label><span class="btn">Hubungkan</span></div></div>`;
-  },
-
   artis(arg) {
     const p = loadPage("artis", arg.id);
     if (p.state !== "ok") return pageHead("artis", arg, "Artis");
@@ -1064,17 +1056,7 @@ const views = {
   },
 
   pengaturan() {
-    const th = (v, l) => `<button class="${S.theme === v ? "on" : ""}" data-act="theme" data-v="${v}">${l}</button>`;
-    const sr = (v, l) => `<button class="${S.source === v ? "on" : ""}" data-act="source" data-v="${v}">${l}</button>`;
-    const islCard = (window.Android && typeof window.Android.canOverlay === "function") ? (() => {
-      const N = window.Android, on = N.islandEnabled(), perm = N.canOverlay(), mode = N.islandMode();
-      const sg = (act, v, curv, l) => `<button class="${curv === v ? "on" : ""}" data-act="${act}" data-v="${v}">${l}</button>`;
-      return `<div class="card group">
-        <div class="item">${icon("phone")}<span class="grow">Dynamic Island<small>Pil kecil di atas layar saat lagu berganti dan app ditutup</small></span><div class="seg" style="margin:0">${sg("isl-on", "1", on ? "1" : "0", "Nyala")}${sg("isl-on", "0", on ? "1" : "0", "Mati")}</div></div>
-        ${on && !perm ? item("info", "Beri izin tampil di atas app lain", "Wajib supaya Dynamic Island muncul", `data-act="isl-perm"`) : ""}
-        <div class="item">${icon("history")}<span class="grow">Lama tampil<small>Sebentar: hilang sendiri. Selalu: tetap ada saat memutar.</small></span><div class="seg" style="margin:0">${sg("isl-mode", "brief", mode, "Sebentar")}${sg("isl-mode", "always", mode, "Selalu")}</div></div>
-        ${item("plus", "Tambah widget ke layar utama", "Pemutar kecil dengan tombol putar, jeda, lanjut", `data-act="widget-pin"`)}</div>`;
-    })() : "";
+    const hasIsl = !!(window.Android && typeof window.Android.islandCfg === "function");
     const updCard = (window.Android && typeof window.Android.checkUpdate === "function") ? (() => {
       let v = {}; try { v = JSON.parse(window.Android.appVersion()); } catch { /* abaikan */ }
       const u = UPD, ver = v.name ? "Versi " + v.name : "";
@@ -1083,15 +1065,132 @@ const views = {
       return `<div class="card group">${item("cloud", "Cek update", sub, `data-act="upd-check"`)}</div>`;
     })() : "";
     return `<h1>Pengaturan</h1>
-      ${updCard}<div class="card group"><div class="item">${icon("palette")}<span class="grow">Tampilan<small>Terang, gelap, hitam pekat, atau ikut sistem</small></span><div class="seg" style="margin:0">${th("auto", "Sistem")}${th("light", "Terang")}${th("dark", "Gelap")}${th("black", "Hitam")}</div></div>
-      <div class="item">${icon("cloud")}<span class="grow">Sumber musik<small>YouTube Music memutar lagu penuh (hanya di app). Audius lagu penuh. iTunes hanya preview 30 detik.</small></span><div class="seg" style="margin:0">${window.Android ? sr("ytm", "YouTube Music") : ""}${sr("audius", "Audius")}${sr("itunes", "iTunes")}</div></div>
-      <div class="item">${icon("play")}<span class="grow">Kecepatan putar<small>Nada tetap sama</small></span><div class="seg" style="margin:0">${[0.75, 1, 1.25, 1.5].map((v) => `<button class="${(S.rate || 1) === v ? "on" : ""}" data-act="rate" data-v="${v}">${v}×</button>`).join("")}</div></div>
-      <div class="item">${icon("history")}<span class="grow">Riwayat putar<small>Mati = lagu tidak dicatat ke riwayat dan statistik</small></span><div class="seg" style="margin:0"><button class="${S.pauseHist ? "" : "on"}" data-act="pause-hist" data-v="0">Nyala</button><button class="${S.pauseHist ? "on" : ""}" data-act="pause-hist" data-v="1">Mati</button></div></div>
-      <div class="item">${icon("library")}<span class="grow">Tab awal Pustaka</span><div class="seg" style="margin:0">${["Semua", "Playlist", "Lagu"].map((t) => `<button class="${(S.libStart || "Semua") === t ? "on" : ""}" data-act="lib-start" data-v="${t}">${t}</button>`).join("")}</div></div>
-      ${item("eq", "Ekualiser", "", `data-act="go" data-to="ekualiser"`)}
-      ${item("trend", "Tes kecepatan", "Opsi preload", `data-act="go" data-to="kecepatan"`)}</div>
-      ${islCard}<div class="card group">${item("trash", "Hapus riwayat", "Riwayat, statistik, dan apimu", `data-act="clear-history"`)}${item("trash", "Hapus semua data lokal", "Riwayat, lagu disukai, playlist, pengaturan.", `data-act="clear-all"`)}</div>
-      <div class="card group">${item("info", "Tentang", "", `data-act="go" data-to="tentang"`)}</div>`;
+      ${updCard}<div class="card group">
+        ${item("sliders", "Umum", "Sumber musik, riwayat, tab awal", `data-act="go" data-to="pg-umum"`)}
+        ${item("play", "Pemutaran", "Kecepatan, ekualiser", `data-act="go" data-to="pg-putar"`)}
+        ${item("palette", "Tampilan", "Tema, warna", `data-act="go" data-to="pg-tampil"`)}
+        ${item("trend", "Performa", "Tes kecepatan, preload", `data-act="go" data-to="kecepatan"`)}
+        ${hasIsl ? item("phone", "Dynamic Island dan widget", "Gaya, isi, posisi, widget", `data-act="go" data-to="pg-island"`) : ""}
+      </div>
+      <div class="card group">${item("info", "Tentang", "Versi dan sumber lagu", `data-act="go" data-to="tentang"`)}</div>`;
+  },
+
+  "pg-umum"() {
+    const sr = (v, l) => `<button class="${S.source === v ? "on" : ""}" data-act="source" data-v="${v}">${l}</button>`;
+    return `<h1>Umum</h1><div class="card group">
+      <div class="item col"><span class="grow">Sumber musik<small>YouTube Music memutar lagu penuh (hanya di app). Audius lagu penuh. iTunes hanya preview 30 detik.</small></span><div class="ctl"><div class="seg wide">${window.Android ? sr("ytm", "YouTube Music") : ""}${sr("audius", "Audius")}${sr("itunes", "iTunes")}</div></div></div>
+      <div class="item col"><span class="grow">Riwayat putar<small>Mati = lagu tidak dicatat ke riwayat dan statistik</small></span><div class="ctl"><div class="seg wide"><button class="${S.pauseHist ? "" : "on"}" data-act="pause-hist" data-v="0">Nyala</button><button class="${S.pauseHist ? "on" : ""}" data-act="pause-hist" data-v="1">Mati</button></div></div></div>
+      <div class="item col"><span class="grow">Tab awal Pustaka</span><div class="ctl"><div class="seg wide">${["Semua", "Playlist", "Lagu"].map((t) => `<button class="${(S.libStart || "Semua") === t ? "on" : ""}" data-act="lib-start" data-v="${t}">${t}</button>`).join("")}</div></div></div>
+    </div>
+    <h2>Data</h2>
+    <div class="card group">${item("trash", "Hapus riwayat", "Riwayat, statistik, dan apimu", `data-act="clear-history"`)}${item("trash", "Hapus semua data lokal", "Riwayat, lagu disukai, playlist, pengaturan.", `data-act="clear-all"`)}</div>`;
+  },
+
+  "pg-putar"() {
+    return `<h1>Pemutaran</h1><div class="card group">
+      <div class="item col"><span class="grow">Kecepatan putar<small>Nada tetap sama</small></span><div class="ctl"><div class="seg wide">${[0.75, 1, 1.25, 1.5].map((v) => `<button class="${(S.rate || 1) === v ? "on" : ""}" data-act="rate" data-v="${v}">${v}×</button>`).join("")}</div></div></div>
+      ${item("eq", "Ekualiser", "10 band dan preset", `data-act="go" data-to="ekualiser"`)}
+    </div>`;
+  },
+
+  "pg-tampil"() {
+    const th = (v, l) => `<button class="${S.theme === v ? "on" : ""}" data-act="theme" data-v="${v}">${l}</button>`;
+    return `<h1>Tampilan</h1><div class="card group">
+      <div class="item col"><span class="grow">Tema<small>Terang, gelap, hitam pekat, atau ikut sistem</small></span><div class="ctl"><div class="seg wide">${th("auto", "Sistem")}${th("light", "Terang")}${th("dark", "Gelap")}${th("black", "Hitam")}</div></div></div>
+    </div>`;
+  },
+
+  "pg-island"() {
+    const N = window.Android, C = islCfg();
+    const on = !!C.enabled, perm = !!C.perm;
+    const cv = (k) => (k === "__mode" ? String(C.mode) : typeof C[k] === "boolean" ? (C[k] ? "1" : "0") : String(C[k]));
+    const row = (title, sub, ctl, extra = "") => `<div class="item col"><span class="grow">${title}${sub ? `<small>${sub}</small>` : ""}</span>${extra}<div class="ctl">${ctl}</div></div>`;
+    const seg = (k, opts) => `<div class="seg wide">${opts.map(([v, l]) => `<button class="${cv(k) === v ? "on" : ""}" data-act="isl-opt" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
+    const yn = (k, title, sub) => row(title, sub, seg(k, [["1", "Nyala"], ["0", "Mati"]]));
+    const rng = (k, title, min, max, unit, sub) => row(title, sub, `<input type="range" min="${min}" max="${max}" step="1" value="${C[k]}" data-isl="${k}" data-u="${unit}" aria-label="${title}">`, `<b class="rv" id="islv-${k}">${C[k]}${unit}</b>`);
+    const sw = (k, title, auto, sub) => row(title, sub, `<div class="sws">${auto ? `<button class="sw auto${C[k] === "" ? " on" : ""}" data-act="isl-opt" data-k="${k}" data-v="">Ikut aksen</button>` : ""}${ISL_SW.map((c) => `<button class="sw${String(C[k]).toUpperCase() === c ? " on" : ""}" style="background:${c}" data-act="isl-opt" data-k="${k}" data-v="${c}" aria-label="${c}"></button>`).join("")}</div>`);
+    const tabs = [["gaya", "Gaya"], ["isi", "Isi"], ["posisi", "Posisi"], ["gerak", "Gerak"], ["widget", "Widget"]];
+
+    let body = "";
+    if (islTab === "gaya") {
+      body = `<h2>Bentuk</h2><div class="card group">
+        ${row("Gaya", "Kaca: latar agak bening dengan garis tipis.", seg("style", [["solid", "Solid"], ["glass", "Kaca"]]))}
+        ${rng("size", "Ukuran keseluruhan", 70, 140, "%")}
+        ${rng("pill_w", "Lebar pil", 120, 260, " dp")}
+        ${rng("pill_h", "Tinggi pil", 28, 56, " dp")}
+        ${rng("pill_r", "Lengkung pil", 4, 28, " dp")}
+        ${rng("card_w", "Lebar kartu", 260, 400, " dp")}
+        ${rng("card_r", "Lengkung kartu", 8, 40, " dp")}
+        ${rng("opacity", "Opasitas", 40, 100, "%", "Makin kecil makin bening.")}
+        ${rng("text_size", "Ukuran teks", 80, 130, "%")}
+      </div>
+      <h2>Warna dan efek</h2><div class="card group">
+        ${sw("accent", "Warna aksen", false, "Progres dan baris lirik.")}
+        ${sw("text", "Warna teks", false)}
+        ${rng("border_w", "Tebal border", 0, 4, " dp", "0 = tanpa border.")}
+        ${C.border_w > 0 ? sw("border", "Warna border", false) : ""}
+        ${yn("glow", "Glow", "Cahaya di sekitar island.")}
+        ${C.glow ? sw("glow_color", "Warna glow", false) + rng("glow_int", "Kuat glow", 0, 100, "%") : ""}
+        ${C.style === "glass" ? yn("shine", "Kilau kaca", "Kilap tipis di bagian atas.") : ""}
+        ${yn("cover_blur", "Blur sampul", "Sampul buram jadi latar kartu.")}
+      </div>`;
+    } else if (islTab === "isi") {
+      body = `<h2>Pil (bentuk kecil)</h2><div class="card group">
+        ${row("Isi pil", "Lirik jatuh ke judul kalau belum ada.", seg("pill_content", [["title", "Judul"], ["artist", "Artis"], ["both", "Judul + artis"], ["lyric", "Lirik"]]))}
+      </div>
+      <h2>Kartu (bentuk besar)</h2><div class="card group">
+        ${yn("show_artist", "Nama artis")}
+        ${yn("show_progress", "Progres lagu")}
+        ${yn("show_buttons", "Tombol putar")}
+        ${yn("show_lyrics", "Baris lirik", "Lirik dicari otomatis saat app jalan.")}
+      </div>
+      <h2>Sampul</h2><div class="card group">
+        ${row("Bentuk", "", seg("cover_shape", [["rounded", "Sudut bulat"], ["circle", "Lingkaran"], ["square", "Kotak"]]))}
+        ${row("Ukuran", "", seg("cover_size", [["s", "Kecil"], ["m", "Sedang"], ["l", "Besar"]]))}
+        ${yn("spin", "Sampul berputar", "Berputar saat lagu jalan. Paling bagus dengan lingkaran.")}
+      </div>
+      <h2>Equalizer</h2><div class="card group">
+        ${row("Gaya", "", seg("eq_style", [["bars", "Batang"], ["dots", "Titik"], ["wave", "Gelombang"], ["off", "Mati"]]))}
+        ${C.eq_style !== "off" ? sw("eq_color", "Warna", true) : ""}
+      </div>`;
+    } else if (islTab === "posisi") {
+      body = `<h2>Posisi</h2><div class="card group">
+        ${row("Mode", "Tempel kamera: pil sejajar lubang kamera depan.", seg("pos_mode", [["top", "Tengah atas"], ["camera", "Tempel kamera"], ["manual", "Atur sendiri"]]))}
+        ${C.pos_mode === "camera" ? rng("cam_gap", "Jarak celah kamera", 0, 80, " dp", "Celah di tengah pil supaya tidak menutupi kamera.") : ""}
+        ${C.pos_mode !== "camera" ? rng("distance", "Jarak dari atas", 0, 80, " dp") : ""}
+        ${C.pos_mode === "manual" ? rng("x", "Geser kiri/kanan", -200, 200, " dp") : ""}
+      </div>
+      ${C.pos_mode !== "camera" ? `<h2>Layar miring</h2><div class="card group">
+        ${rng("land_distance", "Jarak dari atas", 0, 80, " dp")}
+        ${C.pos_mode === "manual" ? rng("land_x", "Geser kiri/kanan", -400, 400, " dp") : ""}
+      </div>` : ""}
+      <p class="note">Kalau ponsel tidak punya lubang kamera, mode kamera sama dengan tengah atas.</p>`;
+    } else if (islTab === "gerak") {
+      body = `<h2>Muncul dan hilang</h2><div class="card group">
+        ${row("Lama tampil", "Sebentar: hilang sendiri. Selalu: tetap ada saat memutar.", seg("__mode", [["brief", "Sebentar"], ["always", "Selalu"]]))}
+        ${C.mode !== "always" ? rng("auto_close", "Tutup otomatis", 2, 15, " dtk") : ""}
+      </div>
+      <h2>Sentuhan</h2><div class="card group">
+        ${row("Ketuk", "", seg("tap", [["expand", "Buka kartu"], ["open", "Buka app"], ["toggle", "Putar/jeda"], ["next", "Berikut"]]))}
+        ${row("Tekan lama", "", seg("long_press", [["none", "Tidak ada"], ["expand", "Buka kartu"], ["open", "Buka app"], ["toggle", "Putar/jeda"], ["hide", "Tutup"]]))}
+        ${yn("haptics", "Getar halus", "Getar kecil saat island disentuh.")}
+      </div>
+      <p class="note">Geser ke atas selalu menutup island. Kalau Ketuk bukan Buka kartu, pasang Buka kartu di Tekan lama supaya kartu besar tetap bisa dibuka.</p>`;
+    } else {
+      body = `<h2>Widget</h2><div class="card group">
+        ${item("plus", "Tambah widget ke layar utama", "Pemutar kecil dengan tombol putar, jeda, lanjut", `data-act="widget-pin"`)}
+      </div>`;
+    }
+
+    return `<h1>Dynamic Island dan widget</h1>
+      <div class="card group">
+        <div class="item">${icon("phone")}<span class="grow">Dynamic Island<small>Pil kecil di atas layar saat lagu berganti dan app ditutup</small></span><div class="seg" style="margin:0"><button class="${on ? "on" : ""}" data-act="isl-on" data-v="1">Nyala</button><button class="${on ? "" : "on"}" data-act="isl-on" data-v="0">Mati</button></div></div>
+        ${on && !perm ? item("info", "Beri izin tampil di atas app lain", "Wajib supaya Dynamic Island muncul", `data-act="isl-perm"`) : ""}
+        ${on && perm ? item("play", "Coba tampilkan", "Island muncul sebentar di atas layar", `data-act="isl-preview"`) : ""}
+      </div>
+      <div class="seg wide islt">${tabs.map(([v, l]) => `<button class="${islTab === v ? "on" : ""}" data-act="isl-tab" data-v="${v}">${l}</button>`).join("")}</div>
+      ${body}
+      <div class="card group">${item("history", "Kembalikan tampilan ke awal", "Hanya gaya, isi, posisi, dan gerak", `data-act="isl-reset"`)}</div>`;
   },
 
   tentang() {
@@ -1099,6 +1198,17 @@ const views = {
       <p>Lagu penuh dari YouTube Music (di app Android) dan Audius, preview 30 detik dari iTunes. Lirik dari LRCLIB. Lagu yang disiapkan lebih dulu (preload) bunyi hampir seketika setelah diklik.</p></div>`;
   },
 };
+
+
+/* ---------- Dynamic Island: pengaturan ---------- */
+let islTab = "gaya", islT = 0;
+const ISL_SW = ["#C4E8A8", "#FFFFFF", "#8AB4FF", "#C9A7FF", "#FF9EC4", "#FF8A80", "#FFB86B", "#FFE27A"];
+const ISL_CARD = new Set(["card_w", "card_r", "show_artist", "show_progress", "show_buttons", "show_lyrics"]);
+function islCfg() { try { return JSON.parse(window.Android.islandCfg()); } catch { return {}; } }
+function islPreview(expand) {
+  clearTimeout(islT);
+  islT = setTimeout(() => { try { window.Android.islandPreview(!!expand); } catch { /* abaikan */ } }, 150);
+}
 
 /* ---------- backdrop: cover art colours the page (Liner style) ---------- */
 let heroCover = "";
@@ -1609,6 +1719,13 @@ document.addEventListener("click", (e) => {
     case "upd-go": window.Android.startUpdate(); break;
     case "isl-on": window.Android.setIsland(d.v === "1"); rerender(); break;
     case "isl-mode": window.Android.setIslandMode(d.v); rerender(); break;
+    case "isl-tab": islTab = d.v; rerender(); break;
+    case "isl-opt":
+      if (d.k === "__mode") window.Android.setIslandMode(d.v);
+      else window.Android.setIslandOpt(d.k, d.v);
+      islPreview(ISL_CARD.has(d.k)); rerender(); break;
+    case "isl-preview": window.Android.islandPreview(false); break;
+    case "isl-reset": window.Android.resetIsland(); islPreview(false); rerender(); toast("Tampilan island dikembalikan."); break;
     case "isl-perm": window.Android.openOverlaySettings(); break;
     case "widget-pin": toast(window.Android.widgetPin() ? "Pilih tempat widget di layar utama." : "Peluncur kamu tidak mendukung. Tahan layar utama, pilih Widget, lalu Mixly."); break;
     case "rate": S.rate = +d.v; save(); applyRate(); rerender(); break;
@@ -1696,6 +1813,7 @@ $("#view").addEventListener("input", (e) => {
     $("#klist").innerHTML = rowsInner(arr, K.key);
     $("#knote").textContent = all.length && !arr.length ? "Tidak ada yang cocok." : "";
   }
+  if (t.dataset.isl) { const v = $("#islv-" + t.dataset.isl); if (v) v.textContent = t.value + (t.dataset.u || ""); }
   if (t.dataset.band !== undefined) {
     const i = +t.dataset.band; S.eq.gains[i] = +t.value;
     $(`#eqv${i}`).textContent = (t.value > 0 ? "+" : "") + t.value;
@@ -1704,6 +1822,7 @@ $("#view").addEventListener("input", (e) => {
 });
 $("#view").addEventListener("change", (e) => {
   const id = e.target.id;
+  if (e.target.dataset.isl) { window.Android.setIslandOpt(e.target.dataset.isl, e.target.value); islPreview(ISL_CARD.has(e.target.dataset.isl)); return; }
   const pref = { "opt-hover": "hover", "opt-next": "next", "opt-top": "top" }[id];
   if (pref) { S.prefs[pref] = e.target.checked; save(); }
   if (id === "eq-on") { S.eq.on = e.target.checked; save(); if (S.eq.on && cur() && cur().local) ensureEq(); else applyEq(); if (S.eq.on && !(cur() && cur().local)) toast("Ekualiser aktif untuk file dari Perangkat."); }
@@ -1742,4 +1861,4 @@ render();
 refreshUi();
 
 // Kembali dari layar izin Android: segarkan status izin Dynamic Island.
-document.addEventListener("visibilitychange", () => { if (!document.hidden && route.name === "pengaturan") rerender(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && (route.name === "pengaturan" || route.name === "pg-island")) rerender(); });

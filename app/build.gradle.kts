@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,7 +7,7 @@ plugins {
 
 // Konfigurasi Firebase (push update dari server). File app/firebase.properties, lihat firebase.properties.example.
 // Kalau file tidak ada, push mati dan app tetap cek update tiap ~6 jam.
-val fb = java.util.Properties().apply {
+val fb = Properties().apply {
     val f = file("firebase.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
