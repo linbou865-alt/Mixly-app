@@ -1343,6 +1343,20 @@ function openFull(on) {
   $("#full").hidden = !on;
   if (on) { openPanel(false); fullId = ""; lyrFor = ""; lyrShown = ""; setFullTab("cover"); renderFull(); ensureLyrics(); }
 }
+/* Tombol back Android: tutup lapisan paling atas dulu. true = sudah diurus. */
+window.mixlyBack = function () {
+  if ($$(".menu").length) { closeMenu(); return true; }
+  if (!$("#dlg").hidden) { $("#dlg-cancel").click(); return true; }
+  if (!$("#imp").hidden) { closeImp(); return true; }
+  if (!$("#full").hidden) {
+    if (fullTab !== "cover") setFullTab("cover"); else openFull(false);
+    return true;
+  }
+  if (!$("#panel").hidden) { openPanel(false); return true; }
+  if (stack.length > 1) { back(); return true; }          // halaman dalam: mundur satu
+  if (route.name !== "beranda") { go("beranda", undefined, true); return true; } // tab lain: ke Beranda
+  return false;                                           // Beranda: baru keluar app
+};
 $("#open-full").onclick = () => openFull(true);
 $("#close-full").onclick = () => openFull(false);
 

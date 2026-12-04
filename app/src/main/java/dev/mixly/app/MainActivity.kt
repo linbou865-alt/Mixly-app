@@ -121,7 +121,12 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+        // Tanya web dulu: tutup lirik/antrean/layar penuh/menu sebelum keluar app.
+        web.evaluateJavascript("(window.mixlyBack ? window.mixlyBack() : false)") { handled ->
+            if (handled != "true") {
+                if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+            }
+        }
     }
 
     // Sengaja TIDAK panggil web.onPause(), supaya musik jalan saat layar mati.

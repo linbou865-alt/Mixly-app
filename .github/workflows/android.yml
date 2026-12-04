@@ -65,12 +65,15 @@ jobs:
             echo "Tidak ada keystore. Pakai debug key."
           fi
 
+      - name: Hitung versionCode
+        # Server update sudah pegang versionCode 23. Geser +100 supaya selalu lebih besar.
+        run: echo "VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
+
       - name: Build APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
         run: |
           for i in 1 2 3; do
@@ -94,7 +97,6 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           MIXLY_TOKEN: ${{ secrets.MIXLY_TOKEN }}
-          VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
           NOTES: ${{ github.event.head_commit.message }}
         run: |
@@ -110,11 +112,15 @@ jobs:
           }))
           PY
           )
-          curl --fail-with-body -sS -m 600 -X POST \
+          CODE=$(curl -sS -m 600 -X POST -o "$RUNNER_TEMP/publish.out" -w "%{http_code}" \
             -H "Authorization: Bearer $MIXLY_TOKEN" \
             -H "Content-Type: application/octet-stream" \
             --data-binary @Mixly.apk \
-            "https://mixly.wisp.uno/publish?$QUERY"
+            "https://mixly.wisp.uno/publish?$QUERY")
+          cat "$RUNNER_TEMP/publish.out"; echo
+          # 409 = server sudah punya versi sama/lebih baru (run tag dan main balapan). Bukan gagal.
+          if [ "$CODE" = "409" ]; then echo "Server sudah punya versi lebih baru. Lewati."; exit 0; fi
+          case "$CODE" in 2??) ;; *) echo "Upload gagal: HTTP $CODE"; exit 1;; esac
 
       - name: Rilis (kalau tag v*)
         if: startsWith(github.ref, 'refs/tags/v')
