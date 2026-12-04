@@ -1078,9 +1078,7 @@ const views = {
     const updCard = (window.Android && typeof window.Android.checkUpdate === "function") ? (() => {
       let v = {}; try { v = JSON.parse(window.Android.appVersion()); } catch { /* abaikan */ }
       const u = UPD, ver = v.name ? "Versi " + v.name : "";
-      if (u.state === "available") return `<div class="card group">${item("cloud", "Update tersedia: " + (u.name || ""), u.notes || "Ketuk untuk unduh dan pasang", `data-act="upd-go"`)}</div>`;
-      if (u.state === "downloading") return `<div class="card group"><div class="item">${icon("cloud")}<span class="grow">Mengunduh update… ${u.pct || 0}%<small>Jangan tutup app</small></span></div></div>`;
-      if (u.state === "need_permission") return `<div class="card group">${item("info", "Beri izin pasang app", "Izinkan Mixly memasang update, lalu kembali ke app", `data-act="upd-go"`)}</div>`;
+      if (u.state === "available") return `<div class="card group">${item("cloud", "Update tersedia: " + (u.name || ""), u.notes || "Ketuk untuk unduh di web", `data-act="upd-go"`)}</div>`;
       const sub = u.state === "checking" ? "Mengecek…" : u.state === "error" ? "Gagal cek: " + (u.msg || "") : u.state === "none" ? "Sudah versi terbaru" : ver;
       return `<div class="card group">${item("cloud", "Cek update", sub, `data-act="upd-check"`)}</div>`;
     })() : "";
@@ -1608,7 +1606,7 @@ document.addEventListener("click", (e) => {
     case "fab": openFabMenu(el); break;
     case "pl-import": openImp(); break;
     case "upd-check": UPD = { state: "checking" }; window.Android.checkUpdate(); rerender(); break;
-    case "upd-go": window.Android.startUpdate(); UPD = { ...UPD, state: "downloading", pct: 0 }; rerender(); break;
+    case "upd-go": window.Android.startUpdate(); break;
     case "isl-on": window.Android.setIsland(d.v === "1"); rerender(); break;
     case "isl-mode": window.Android.setIslandMode(d.v); rerender(); break;
     case "isl-perm": window.Android.openOverlaySettings(); break;
@@ -1732,7 +1730,6 @@ window.mixlyUpdate = (json) => {
   const was = UPD.state;
   UPD = e;
   if (e.state === "available" && was !== "available") toast("Update " + (e.name || "baru") + " tersedia. Buka Pengaturan.");
-  if (e.state === "error" && was === "downloading") toast("Update gagal: " + (e.msg || ""));
   if (route.name === "pengaturan") rerender();
 };
 if (window.Android && typeof window.Android.checkUpdate === "function") setTimeout(() => window.Android.checkUpdate(), 4000);

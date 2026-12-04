@@ -51,7 +51,7 @@ Upload manual (tanpa Actions):
 Catatan:
 - Server tolak `versionCode` yang tidak lebih besar dari yang sekarang.
 - APK baru harus ditandatangani key yang sama (`mixly-debug.keystore` atau secret keystore), kalau tidak Android menolak menimpa.
-- Pertama kali update, Android minta izin "pasang app tidak dikenal" untuk Mixly.
+- Tombol update di app dan notifikasi membuka `https://mixly.wisp.uno/?auto=1` di browser, APK langsung terunduh. Pasang manual dari file unduhan.
 - Data server ada di folder `data/` (disk Wispbyte). Jangan hapus kecuali mau reset.
 
 ## Tanda tangan (opsional)
@@ -85,3 +85,12 @@ Di app Android, sumber utama sekarang YouTube Music, sama seperti APK lama.
 - **Dynamic Island** (`Island.kt`): pil kecil di atas layar saat lagu berganti dan app tidak terlihat. Ketuk untuk membesar (sampul, progres, tombol), geser ke atas untuk menutup. Perlu izin "tampil di atas app lain" (Pengaturan > Dynamic Island).
 - **Widget** (`MixlyWidget.kt`): pemutar kecil di layar utama. Tambah lewat Pengaturan > "Tambah widget" atau tahan layar utama > Widget > Mixly.
 - Data lagu dikirim dari `web/android-bridge.js` lewat `Android.stateFull(...)`.
+
+## Push update (Firebase)
+
+App terima notifikasi saat server publish APK baru. Tanpa ini app tetap cek tiap ~6 jam.
+
+1. Firebase Console: buat project, tambah app Android `dev.mixly.app`.
+2. Salin `app/firebase.properties.example` jadi `app/firebase.properties`, isi `project_id`, `app_id`, `api_key`, `sender_id` (Project settings > Your apps). Commit file itu (repo privat, bukan rahasia berat).
+3. Service account untuk server: lihat `README.md` di `mixly-server.zip`.
+

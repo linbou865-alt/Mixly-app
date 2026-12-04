@@ -1,13 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tanda Mixly: lima batang gelombang yang membentuk huruf M. Aman di lingkaran 66dp. -->
+<!-- Tanda Mixly: lima batang gelombang yang membentuk huruf M, gradasi putih ke hijau mint.
+     Diperkecil 82% supaya aman di semua bentuk topeng ikon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M30,33V75" android:strokeColor="#C4E8A8" android:strokeWidth="9" android:strokeLineCap="round" />
-    <path android:pathData="M78,33V75" android:strokeColor="#C4E8A8" android:strokeWidth="9" android:strokeLineCap="round" />
-    <path android:pathData="M42,41V67" android:strokeColor="#DCF4CA" android:strokeWidth="9" android:strokeLineCap="round" />
-    <path android:pathData="M66,41V67" android:strokeColor="#DCF4CA" android:strokeWidth="9" android:strokeLineCap="round" />
-    <path android:pathData="M54,48V60" android:strokeColor="#FFFFFF" android:strokeWidth="9" android:strokeLineCap="round" />
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.82" android:scaleY="0.82">
+        <path android:pathData="M54,47.5V60.5" android:strokeWidth="9.5" android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:startY="47.5" android:endX="0" android:endY="60.5">
+                    <item android:offset="0" android:color="#FFFFFF" />
+                    <item android:offset="0.55" android:color="#C9F7D6" />
+                    <item android:offset="1" android:color="#6EE7A8" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M41.5,40V68" android:strokeWidth="9.5" android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:startY="40.0" android:endX="0" android:endY="68.0">
+                    <item android:offset="0" android:color="#FFFFFF" />
+                    <item android:offset="0.55" android:color="#C9F7D6" />
+                    <item android:offset="1" android:color="#6EE7A8" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M66.5,40V68" android:strokeWidth="9.5" android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:startY="40.0" android:endX="0" android:endY="68.0">
+                    <item android:offset="0" android:color="#FFFFFF" />
+                    <item android:offset="0.55" android:color="#C9F7D6" />
+                    <item android:offset="1" android:color="#6EE7A8" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M29,32V76" android:strokeWidth="9.5" android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:startY="32.0" android:endX="0" android:endY="76.0">
+                    <item android:offset="0" android:color="#FFFFFF" />
+                    <item android:offset="0.55" android:color="#C9F7D6" />
+                    <item android:offset="1" android:color="#6EE7A8" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M79,32V76" android:strokeWidth="9.5" android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="0" android:startY="32.0" android:endX="0" android:endY="76.0">
+                    <item android:offset="0" android:color="#FFFFFF" />
+                    <item android:offset="0.55" android:color="#C9F7D6" />
+                    <item android:offset="1" android:color="#6EE7A8" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
 </vector>

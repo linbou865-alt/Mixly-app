@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Mixly</string>
     <string name="channel_playback">Pemutar musik</string>
+    <string name="channel_update">Update aplikasi</string>
     <string name="act_prev">Sebelumnya</string>
     <string name="act_toggle">Putar / jeda</string>
     <string name="act_next">Berikutnya</string>

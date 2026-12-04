@@ -3,6 +3,14 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Konfigurasi Firebase (push update dari server). File app/firebase.properties, lihat firebase.properties.example.
+// Kalau file tidak ada, push mati dan app tetap cek update tiap ~6 jam.
+val fb = java.util.Properties().apply {
+    val f = file("firebase.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun fbv(k: String) = (fb.getProperty(k) ?: System.getenv("FIREBASE_" + k.uppercase()) ?: "").trim()
+
 android {
     namespace = "dev.mixly.app"
     compileSdk = 35
@@ -13,7 +21,13 @@ android {
         targetSdk = 35
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
+        buildConfigField("String", "FB_PROJECT_ID", "\"${fbv("project_id")}\"")
+        buildConfigField("String", "FB_APP_ID", "\"${fbv("app_id")}\"")
+        buildConfigField("String", "FB_API_KEY", "\"${fbv("api_key")}\"")
+        buildConfigField("String", "FB_SENDER_ID", "\"${fbv("sender_id")}\"")
     }
+
+    buildFeatures { buildConfig = true }
 
     // Kalau secret keystore ada, pakai itu. Kalau tidak, pakai key tetap di repo
     // supaya APK tetap bisa dipasang.
@@ -63,4 +77,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
 }

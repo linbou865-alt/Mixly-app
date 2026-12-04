@@ -33,6 +33,7 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        UpdateJob.schedule(applicationContext)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#0A0A0A")) }
@@ -106,7 +107,6 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         Island.onAppVisible(applicationContext, true)
-        Updater.retryInstall(applicationContext)
     }
 
     override fun onStop() {
@@ -206,9 +206,9 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun checkUpdate() = Updater.check(applicationContext)
 
-        /** Unduh APK baru lalu buka installer. */
+        /** Buka mixly.wisp.uno di browser, unduhan APK langsung mulai. */
         @JavascriptInterface
-        fun startUpdate() = Updater.download(applicationContext)
+        fun startUpdate() = Updater.openPage(applicationContext)
     }
 
     companion object {

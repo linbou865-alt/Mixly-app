@@ -1,0 +1,6 @@
+# Salin jadi app/firebase.properties lalu isi dari Firebase Console
+# (Project settings > General > Your apps > Android, package dev.mixly.app).
+project_id=mixly-xxxxx
+app_id=1:123456789012:android:abcdef1234567890
+api_key=AIzaSy...
+sender_id=123456789012
