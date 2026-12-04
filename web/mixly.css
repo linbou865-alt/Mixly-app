@@ -662,3 +662,93 @@ h1 { font-size: 28px; margin-bottom: 16px; }
 #bar .bc { gap: 4px; }
 .seekline { left: 12px; right: 12px; bottom: 3px; height: 10px; }
 :root { --mini-h: 56px; }
+
+/* ---------- layar penuh gaya Auvalys (lama) ---------- */
+#full { background: #0b0b0d; display: flex; flex-direction: column; align-items: center; }
+#full .fbg { position: absolute; inset: -10%; background: var(--fb, none) center / cover no-repeat; filter: blur(70px) saturate(1.3) brightness(.45); }
+#full .fshade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.25), rgba(12,12,14,.92) 62%, #0e0e10); }
+#full .fcover { position: absolute; z-index: 1; top: 0; left: 50%; transform: translateX(-50%); width: min(100%, 560px); height: 64%; border-radius: 0; box-shadow: none; background: none; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent); mask-image: linear-gradient(to bottom, #000 62%, transparent); transition: opacity .25s var(--ease); }
+#full .fcover img, #full .fcover .ph { width: 100%; height: 100%; object-fit: cover; }
+.fhead { position: absolute; z-index: 3; top: 0; left: 50%; transform: translateX(-50%); width: min(100%, 560px); display: flex; justify-content: space-between; align-items: flex-start; padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 0; }
+.fhead small { display: block; font-size: 13px; opacity: .9; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.fhead b { display: block; font-size: 18px; font-style: italic; font-weight: 800; max-width: 62vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+#full .fq { position: absolute; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); width: min(100%, 560px); bottom: 292px; padding: calc(60px + env(safe-area-inset-top, 0px)) 22px 30px; max-height: none; overflow-y: auto;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 86%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 86%, transparent); }
+#full .fq[hidden] { display: none; }
+#full .fq .ly { font-size: clamp(26px, 7vw, 34px); padding: 12px 0; line-height: 1.22; opacity: .32; }
+#full .fq .ly.cur { opacity: 1; }
+#full .fq .ly.plain { font-size: 22px; opacity: .85; }
+#full .fq .ql b { font-size: 18px; opacity: .55; }
+#full .fq .ql.cur b { opacity: 1; color: #fff; }
+#full .fq .ql small { font-size: 14px; }
+#full .fq .lmsg { padding-top: 30vh; text-align: center; }
+.fdock { position: absolute; z-index: 3; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 560px); padding: 0 20px calc(10px + env(safe-area-inset-bottom, 0px)); }
+.finfo { display: flex; align-items: center; gap: 8px; margin: 0; }
+.finfo .ft { flex: 1; min-width: 0; }
+.finfo .ft b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finfo .ft span { display: block; margin-top: 2px; font-size: 16px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fthumb { display: none; width: 52px; height: 52px; border-radius: 8px; overflow: hidden; flex: none; background: rgba(255,255,255,.08); }
+.fthumb img, .fthumb .ph { width: 100%; height: 100%; object-fit: cover; }
+.fbtn { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,.14); flex: none; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); transition: background .15s, transform .1s; }
+.fbtn:active { transform: scale(.94); }
+.fbtn.on { color: var(--accent); }
+.fexp { display: none; }
+.fline { margin: 12px 0 0; min-height: 1.4em; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftime { margin-top: 16px; }
+.ftime > div { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.fbadge { padding: 2px 10px; border: 1px solid rgba(255,255,255,.28); border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(255,255,255,.06); }
+.fctl { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+.fctl .ibtn { width: 48px; height: 48px; }
+.fctl .ibtn svg { width: 24px; height: 24px; }
+.fctl #f-prev svg, .fctl #f-next svg { width: 34px; height: 34px; }
+.fplay { width: 72px; height: 72px; background: none; color: #fff; }
+.fplay svg { width: 56px; height: 56px; }
+.fvol { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; width: auto; color: var(--text-secondary); }
+.fvol .ibtn { width: 34px; height: 34px; }
+.fvol > svg { width: 20px; height: 20px; flex: none; }
+.ftools { display: flex; justify-content: space-between; padding: 12px 18px 0; }
+.ftools .ibtn { width: 52px; height: 48px; border-radius: 14px; }
+.ftools .ibtn.on { background: rgba(255,255,255,.14); }
+/* mode lirik / antrean: sampul jadi header kecil */
+#full.lyr .fcover, #full.que .fcover { opacity: 0; pointer-events: none; }
+#full.lyr .fthumb, #full.que .fthumb { display: block; }
+#full.lyr .fexp, #full.que .fexp { display: grid; background: none; }
+#full.lyr #f-like, #full.que #f-like { display: none; }
+#full.lyr .fline, #full.que .fline { display: none; }
+#full.lyr .fshade, #full.que .fshade { background: linear-gradient(to bottom, rgba(14,14,16,.9), #0e0e10); }
+#full.lyr .fhead, #full.que .fhead { display: none; }
+#full.lyr .fq, #full.que .fq { padding-top: calc(40px + env(safe-area-inset-top, 0px)); bottom: 262px; }
+.fsl { position: fixed; z-index: 70; }
+#full #close-full { position: static; flex: none; background: rgba(255,255,255,.14); }
+.finfo .ft span { text-transform: none; letter-spacing: 0; }
+.fctl #f-prev svg, .fctl #f-next svg { fill: currentColor; }
+
+/* ---------- dialog impor playlist ---------- */
+#imp { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; background: rgba(0, 0, 0, .25); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+#imp[hidden] { display: none; }
+#imp .box { width: min(400px, 90vw); display: grid; gap: 12px; padding: 22px; border-radius: var(--r-panel); background: var(--surface-glass); box-shadow: 0 24px 80px rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur(40px) saturate(1.5); backdrop-filter: blur(40px) saturate(1.5); }
+#imp h2 { margin: 0; font-size: 18px; }
+#imp .field { width: 100%; height: 40px; }
+#imp .acts { margin: 0; }
+#imp .note { padding: 0 2px; margin: 0; font-size: 13px; }
+#imp progress { width: 100%; height: 6px; accent-color: var(--accent-brand-text); }
+
+/* ---------- mini player gaya Auvalys (lama): pil, sampul, judul, hati, putar, lanjut ---------- */
+#bar { display: flex; align-items: center; gap: 2px; height: 60px; padding: 0 10px 0 8px; border-radius: 30px; }
+#bar .bl { flex: 1; min-width: 0; gap: 0; }
+#bar .np { flex: 1; min-width: 0; gap: 11px; }
+#bar .cov { width: 44px; height: 44px; border-radius: 12px; }
+#bar .meta { flex: 1; min-width: 0; }
+#bar .meta b { font-size: 14px; font-weight: 700; letter-spacing: -.005em; }
+#bar .meta small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+#bar .bc { gap: 0; flex: none; }
+#bar #prev, #bar .br { display: none; }
+#bar .ibtn { width: 38px; height: 38px; }
+#bar .ibtn svg { width: 20px; height: 20px; }
+#bar #next svg { width: 22px; height: 22px; }
+#bar .play { width: 42px; height: 42px; margin: 0 2px; background: var(--btn-bg); color: var(--btn-text); }
+#bar .play svg { width: 20px; height: 20px; }
+#bar .seekline { left: 26px; right: 26px; bottom: 2px; height: 8px; }
+#bar .seekline .rng::-webkit-slider-runnable-track { height: 2px; }
+:root[data-theme="dark"] #bar .play { background: #fff; color: #000; }

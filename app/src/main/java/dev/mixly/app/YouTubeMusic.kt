@@ -72,7 +72,7 @@ object YouTubeMusic {
         ),
     )
 
-    private class Stream(val url: String, val ua: String, val mime: String, val clientIndex: Int, val expiresAt: Long)
+    private class Stream(val url: String, val ua: String, val mime: String, val clientIndex: Int, val expiresAt: Long, val label: String = "")
 
     private val streams = ConcurrentHashMap<String, Stream>()
 
@@ -434,7 +434,7 @@ object YouTubeMusic {
     }
 
     /** Pilih audio terbaik yang punya URL langsung. Utamakan mp4 (AAC) karena paling aman di WebView. */
-    private fun pickAudio(res: JSONObject): Pair<String, String>? {
+    private fun pickAudio(res: JSONObject): Triple<String, String, String>? {
         val sd = res.optJSONObject("streamingData") ?: return null
         val fmts = ArrayList<JSONObject>()
         for (key in listOf("adaptiveFormats", "formats")) {
@@ -444,7 +444,17 @@ object YouTubeMusic {
         val audio = fmts.filter { it.optString("mimeType").startsWith("audio/") && it.optString("url").isNotEmpty() }
         val best = audio.filter { it.optString("mimeType").startsWith("audio/mp4") }.maxByOrNull { it.optInt("bitrate") }
             ?: audio.maxByOrNull { it.optInt("bitrate") }
-        if (best != null) return Pair(best.getString("url"), best.optString("mimeType").substringBefore(';'))
+        if (best != null) {
+            val full = best.optString("mimeType")
+            val codec = when {
+                full.contains("opus") -> "Opus"
+                full.contains("mp4a") -> "AAC"
+                full.contains("vorbis") -> "Vorbis"
+                else -> full.substringAfter('/').substringBefore(';').uppercase()
+            }
+            val kbps = (best.optInt("averageBitrate").takeIf { it > 0 } ?: best.optInt("bitrate")) / 1000
+            return Triple(best.getString("url"), full.substringBefore(';'), if (kbps > 0) "$codec · $kbps kbps" else codec)
+        }
         return null
     }
 
@@ -467,7 +477,7 @@ object YouTubeMusic {
                 val pick = pickAudio(res)
                 if (pick == null) { lastError = "${c.name}: tidak ada URL audio"; continue }
                 val secs = res.optJSONObject("streamingData")?.optString("expiresInSeconds")?.toLongOrNull() ?: 3600L
-                return Stream(pick.first, c.ua, pick.second, i, System.currentTimeMillis() + (secs - 120).coerceAtLeast(60) * 1000)
+                return Stream(pick.first, c.ua, pick.second, i, System.currentTimeMillis() + (secs - 120).coerceAtLeast(60) * 1000, pick.third)
             } catch (e: Exception) {
                 lastError = "${c.name}: ${e.message}"
             }
@@ -528,6 +538,83 @@ object YouTubeMusic {
         return WebResourceResponse(mime, null, code, if (code == 206) "Partial Content" else "OK", headers, body.byteStream())
     }
 
+
+    // ---------------------------------------------------------------- impor playlist publik (Spotify, Apple Music)
+
+    private fun fetchText(url: String): String {
+        val req = Request.Builder().url(url)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36")
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .build()
+        http.newCall(req).execute().use { r ->
+            check(r.code == 200) { "Halaman balas ${r.code}. Pastikan playlist-nya publik." }
+            return r.body?.string().orEmpty()
+        }
+    }
+
+    /** Cari objek pertama yang punya salah satu kunci. */
+    private fun findObj(node: Any?, vararg keys: String): JSONObject? {
+        when (node) {
+            is JSONObject -> {
+                if (keys.any { node.has(it) && node.opt(it) is JSONArray }) return node
+                for (k in node.keys()) findObj(node.opt(k), *keys)?.let { return it }
+            }
+            is JSONArray -> for (i in 0 until node.length()) findObj(node.opt(i), *keys)?.let { return it }
+        }
+        return null
+    }
+
+    private fun clean(t: String) = t.replace('\u00a0', ' ').replace("&amp;", "&").trim()
+
+    fun importList(link: String): JSONObject {
+        val bad = "Tautan tidak dikenali. Gunakan tautan playlist atau album publik."
+        val u = Uri.parse(link.trim())
+        val host = (u.host ?: "").lowercase().removePrefix("www.")
+        val rows = JSONArray()
+        var name = ""
+        fun add(title: String, artist: String) {
+            if (title.isNotBlank() && rows.length() < 200) rows.put(JSONObject().put("title", clean(title)).put("artist", clean(artist)))
+        }
+        when (host) {
+            "open.spotify.com" -> {
+                val seg = u.pathSegments.filter { !it.startsWith("intl-") }
+                val i = seg.indexOfFirst { it == "playlist" || it == "album" }
+                require(i >= 0 && i + 1 < seg.size && Regex("[A-Za-z0-9]{10,30}").matches(seg[i + 1])) { bad }
+                val html = fetchText("https://open.spotify.com/embed/${seg[i]}/${seg[i + 1]}")
+                val m = Regex("<script id=\"__NEXT_DATA__\"[^>]*>(.*?)</script>", RegexOption.DOT_MATCHES_ALL).find(html)
+                    ?: error("Halaman Spotify tidak bisa dibaca.")
+                val ent = findObj(JSONObject(m.groupValues[1]), "trackList") ?: error("Lagu tidak ditemukan. Pastikan playlist-nya publik.")
+                name = ent.optString("name").ifEmpty { ent.optString("title") }
+                val a = ent.getJSONArray("trackList")
+                for (k in 0 until a.length()) a.optJSONObject(k)?.let { add(it.optString("title"), it.optString("subtitle")) }
+            }
+            "music.apple.com" -> {
+                require(u.pathSegments.any { it == "playlist" || it == "album" }) { bad }
+                val html = fetchText(link.trim())
+                for (m in Regex("<script type=\"application/ld\\+json\"[^>]*>(.*?)</script>", RegexOption.DOT_MATCHES_ALL).findAll(html)) {
+                    val root = try { JSONObject(m.groupValues[1]) } catch (e: Exception) { continue }
+                    val obj = findObj(root, "track", "tracks") ?: continue
+                    name = obj.optString("name")
+                    val a = obj.optJSONArray("track") ?: obj.optJSONArray("tracks") ?: continue
+                    for (k in 0 until a.length()) {
+                        val t = a.optJSONObject(k) ?: continue
+                        val by = t.opt("byArtist")
+                        val artist = when (by) {
+                            is JSONObject -> by.optString("name")
+                            is JSONArray -> (0 until by.length()).joinToString(", ") { by.optJSONObject(it)?.optString("name").orEmpty() }
+                            else -> obj.optJSONObject("byArtist")?.optString("name").orEmpty()
+                        }
+                        add(t.optString("name"), artist)
+                    }
+                    if (rows.length() > 0) break
+                }
+            }
+            else -> throw IllegalArgumentException(bad)
+        }
+        check(rows.length() > 0) { "Tidak ada lagu yang bisa dibaca. Pastikan playlist-nya publik." }
+        return JSONObject().put("name", clean(name)).put("tracks", rows)
+    }
+
     // ---------------------------------------------------------------- pintu masuk dari MainActivity
 
     private fun json(text: String): WebResourceResponse = WebResourceResponse(
@@ -547,10 +634,16 @@ object YouTubeMusic {
         val path = uri.path.orEmpty()
         return try {
             when {
+                path == "/yt/import" -> json(importList(uri.getQueryParameter("url").orEmpty()).toString())
                 path == "/yt/tracks" -> json(tracks(uri.getQueryParameter("q").orEmpty()).toString())
                 path == "/yt/entries" -> json(entries(uri.getQueryParameter("q").orEmpty(), uri.getQueryParameter("kind").orEmpty()).toString())
                 path == "/yt/browse" -> json(browse(uri.getQueryParameter("kind").orEmpty(), uri.getQueryParameter("id").orEmpty()).toString())
                 path.startsWith("/yt/stream/") -> stream(path.removePrefix("/yt/stream/"), rangeHeader)
+                path.startsWith("/yt/info/") -> {
+                    val id = path.removePrefix("/yt/info/")
+                    require(Regex("[A-Za-z0-9_-]{11}").matches(id)) { "id lagu salah" }
+                    json(JSONObject().put("label", streamInfo(id).label).toString())
+                }
                 else -> fail(404, "tidak ada")
             }
         } catch (e: Exception) {

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://discoveryprovider.audius.co" crossorigin>
 <link rel="dns-prefetch" href="https://itunes.apple.com">
 <link rel="icon" href="logo/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="mixly.css?v=20261206">
+<link rel="stylesheet" href="mixly.css?v=20261210">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -57,6 +57,11 @@
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></symbol>
 <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" /><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol>
+  <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M9.5 8.5c-1 0-1.5.7-1.5 1.6s.5 1.4 1.4 1.4M14.5 8.5c-1 0-1.5.7-1.5 1.6s.5 1.4 1.4 1.4"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m8 7 4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-bt" viewBox="0 0 24 24"><path d="m6.5 7.5 11 9-5.5 4.5V3l5.5 4.5-11 9"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
   <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></symbol>
   <symbol id="i-qadd" viewBox="0 0 24 24"><path d="M3 6h12"/><path d="M3 12h8"/><path d="M3 18h8"/><path d="M18 12v8"/><path d="M14 16h8"/></symbol>
@@ -121,26 +126,37 @@
 
   <section id="full" hidden aria-label="Sedang diputar">
     <div class="fbg" id="fbg"></div><div class="fshade"></div>
-    <div class="ftabs" role="tablist"><button id="tab-lirik" class="on" role="tab">Lirik</button><button id="tab-antrean" role="tab">Antrean</button></div>
-    <button class="glassbtn" id="close-full" title="Tutup" aria-label="Tutup"><svg class="i"><use href="#i-chev-down"/></svg></button>
-    <div class="fgrid">
-      <div class="fleft">
-        <div class="fcover" id="f-cover"></div>
-        <div class="finfo">
-          <div class="ft"><b id="f-title">Belum ada lagu</b><span id="f-artist"></span></div>
-          <button class="fheart" id="f-like" title="Suka"><svg class="i"><use href="#i-heart"/></svg></button>
-        </div>
-        <div class="ftime"><input id="fseek" class="rng thick" type="range" min="0" max="1000" value="0" aria-label="Posisi lagu"><div><time id="f-now">0:00</time><time id="f-all">0:00</time></div></div>
-        <div class="fctl">
-          <button class="ibtn" id="f-shuffle" title="Acak"><svg class="i"><use href="#i-shuffle"/></svg></button>
-          <button class="ibtn" id="f-prev" title="Sebelumnya"><svg class="i fill"><use href="#i-prev"/></svg></button>
-          <button class="fplay" id="f-toggle" title="Putar / jeda"><svg class="i fill"><use href="#i-play"/></svg></button>
-          <button class="ibtn" id="f-next" title="Berikutnya"><svg class="i fill"><use href="#i-next"/></svg></button>
-          <button class="ibtn" id="f-repeat" title="Ulang"><svg class="i"><use href="#i-repeat"/></svg></button>
-        </div>
-        <div class="fvol"><button class="ibtn" id="f-mute" title="Bisukan"><svg class="i"><use href="#i-volume"/></svg></button><input id="fvol" class="rng" type="range" min="0" max="100" value="80" aria-label="Volume"></div>
+    <div class="fcover" id="f-cover"></div>
+    <header class="fhead">
+      <div><small>Sedang diputar</small><b id="f-src">Antrean</b></div>
+      <button class="glassbtn" id="close-full" title="Tutup" aria-label="Tutup"><svg class="i"><use href="#i-chev-down"/></svg></button>
+    </header>
+    <div class="fq" id="f-lyrics" hidden></div>
+    <div class="fq" id="f-queue" hidden></div>
+    <div class="fdock">
+      <div class="finfo">
+        <div class="fthumb" id="f-thumb"></div>
+        <div class="ft"><b id="f-title">Belum ada lagu</b><span id="f-artist"></span></div>
+        <button class="fbtn fexp" id="f-expand" title="Tampilan sampul" aria-label="Tampilan sampul"><svg class="i"><use href="#i-expand"/></svg></button>
+        <button class="fbtn" id="f-like" title="Suka" aria-label="Suka"><svg class="i"><use href="#i-heart"/></svg></button>
+        <button class="fbtn" id="f-more" title="Menu" aria-label="Menu"><svg class="i"><use href="#i-more"/></svg></button>
       </div>
-      <div class="fright"><div class="fq" id="f-lyrics"></div><div class="fq" id="f-queue" hidden></div></div>
+      <p class="fline" id="f-line"></p>
+      <div class="ftime"><input id="fseek" class="rng thick" type="range" min="0" max="1000" value="0" aria-label="Posisi lagu"><div><time id="f-now">0:00</time><span class="fbadge" id="f-badge" hidden></span><time id="f-all">-0:00</time></div></div>
+      <div class="fctl">
+        <button class="ibtn" id="f-shuffle" title="Acak"><svg class="i"><use href="#i-shuffle"/></svg></button>
+        <button class="ibtn" id="f-prev" title="Sebelumnya"><svg class="i fill"><use href="#i-prev"/></svg></button>
+        <button class="fplay" id="f-toggle" title="Putar / jeda"><svg class="i fill"><use href="#i-play"/></svg></button>
+        <button class="ibtn" id="f-next" title="Berikutnya"><svg class="i fill"><use href="#i-next"/></svg></button>
+        <button class="ibtn" id="f-repeat" title="Ulang"><svg class="i"><use href="#i-repeat"/></svg></button>
+      </div>
+      <div class="fvol"><button class="ibtn" id="f-mute" title="Bisukan"><svg class="i"><use href="#i-volume"/></svg></button><input id="fvol" class="rng" type="range" min="0" max="100" value="80" aria-label="Volume"><svg class="i"><use href="#i-volume"/></svg><button class="ibtn" id="f-bt" title="Output audio"><svg class="i"><use href="#i-bt"/></svg></button></div>
+      <nav class="ftools">
+        <button class="ibtn" id="tab-lirik" title="Lirik"><svg class="i"><use href="#i-lyrics"/></svg></button>
+        <button class="ibtn" id="tab-antrean" title="Antrean"><svg class="i"><use href="#i-list"/></svg></button>
+        <button class="ibtn" id="f-share" title="Bagikan"><svg class="i"><use href="#i-share"/></svg></button>
+        <button class="ibtn" id="f-sleep" title="Timer tidur"><svg class="i"><use href="#i-moon"/></svg></button>
+      </nav>
     </div>
   </section>
   <div id="toast" role="status"></div>
@@ -152,7 +168,20 @@
     <div class="acts"><button id="dlg-cancel" class="btn soft">Batal</button><button id="dlg-ok" class="btn">Buat</button></div>
   </div>
 </div>
+<div id="imp" role="dialog" aria-modal="true" aria-labelledby="imp-title" hidden>
+  <div class="box">
+    <h2 id="imp-title">Impor playlist</h2>
+    <label class="field"><input id="imp-url" placeholder="Tempel tautan Spotify atau Apple Music" autocomplete="off" spellcheck="false"></label>
+    <div class="acts"><button id="imp-go" class="btn">Impor dari tautan</button></div>
+    <p class="note">Pakai tautan playlist atau album publik. Atau pilih file CSV atau M3U.</p>
+    <div class="acts"><button id="imp-pick" class="btn soft">Pilih file CSV / M3U</button></div>
+    <progress id="imp-bar" max="100" value="0" hidden></progress>
+    <p class="note" id="imp-msg"></p>
+    <div class="acts"><button id="imp-close" class="btn soft">Tutup</button></div>
+  </div>
+</div>
+<input type="file" id="imp-file" accept=".csv,.m3u,.m3u8,.txt,text/csv,audio/x-mpegurl" hidden>
 <input type="file" id="files" multiple accept="audio/*" hidden>
-<script src="mixly.js?v=20261205"></script>
+<script src="mixly.js?v=20261208"></script>
 </body>
 </html>
