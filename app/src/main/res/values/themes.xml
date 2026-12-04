@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wf_bg">#0A0A0A</color>
+    <color name="wf_brand">#C4E8A8</color>
+
+    <style name="Theme.Mixly" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/wf_bg</item>
+        <item name="android:statusBarColor">@color/wf_bg</item>
+        <item name="android:navigationBarColor">@color/wf_bg</item>
+    </style>
+</resources>

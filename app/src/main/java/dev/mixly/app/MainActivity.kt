@@ -1,0 +1,145 @@
+package dev.mixly.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewAssetLoader
+import java.lang.ref.WeakReference
+import android.app.Activity
+
+class MainActivity : Activity() {
+
+    private lateinit var web: WebView
+    private lateinit var images: ImageCache
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#0A0A0A")) }
+        setContentView(root)
+        WindowCompat.getInsetsController(window, root).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+        // Android 15 memaksa tampil sampai tepi layar. Beri jarak sebesar bar sistem.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+
+        images = ImageCache(this)
+        Thread { images.trim() }.start()
+
+        val loader = WebViewAssetLoader.Builder()
+            .setDomain(HOST)
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        web = WebView(this).apply {
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setBackgroundColor(Color.parseColor("#0A0A0A"))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            addJavascriptInterface(Bridge(), "Android")
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    // /yt/... = YouTube Music (cari, browse, stream audio). Jalan di thread latar.
+                    if (request.url.host == HOST && request.url.path.orEmpty().startsWith("/yt/")) {
+                        return YouTubeMusic.handle(request.url, request.requestHeaders["Range"])
+                    }
+                    loader.shouldInterceptRequest(request.url)?.let { return it }
+                    val accept = request.requestHeaders["Accept"].orEmpty()
+                    if (request.method == "GET" && request.url.scheme == "https" && accept.contains("image/")) {
+                        return images.load(request.url.toString())
+                    }
+                    return null
+                }
+
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    if (request.url.host == HOST) return false
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                    } catch (_: Exception) { /* tidak ada browser */ }
+                    return true
+                }
+            }
+        }
+        root.addView(web)
+        current = WeakReference(web)
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+
+        if (savedInstanceState != null) web.restoreState(savedInstanceState)
+        else web.loadUrl("https://$HOST/assets/web/index.html")
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        web.saveState(outState)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+    }
+
+    // Sengaja TIDAK panggil web.onPause(), supaya musik jalan saat layar mati.
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            stopService(Intent(this, PlaybackService::class.java))
+            current = null
+            web.destroy()
+        }
+        super.onDestroy()
+    }
+
+    /** Dipanggil dari JavaScript (web/android-bridge.js). */
+    inner class Bridge {
+        @JavascriptInterface
+        fun state(title: String, artist: String, playing: Boolean) {
+            PlaybackService.update(applicationContext, title, artist, playing)
+        }
+
+        @JavascriptInterface
+        fun nativeVersion(): String = Native.nativeVersion()
+    }
+
+    companion object {
+        const val HOST = "appassets.androidplatform.net"
+        private var current: WeakReference<WebView>? = null
+
+        /** Jalankan JS di halaman, dipakai tombol notifikasi. */
+        fun js(code: String) {
+            val w = current?.get() ?: return
+            w.post { w.evaluateJavascript(code, null) }
+        }
+    }
+}
