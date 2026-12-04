@@ -73,7 +73,7 @@ class MixlyWidget : AppWidgetProvider() {
             else v.setImageViewResource(R.id.w_cover, R.drawable.widget_cover_ph)
             v.setImageViewResource(
                 R.id.w_play,
-                if (t.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+                if (t.playing) R.drawable.ic_bc_pause else R.drawable.ic_bc_play
             )
             v.setOnClickPendingIntent(R.id.w_prev, click(ctx, ACT_PREV))
             v.setOnClickPendingIntent(R.id.w_play, click(ctx, ACT_TOGGLE))

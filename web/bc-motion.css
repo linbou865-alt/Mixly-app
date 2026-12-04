@@ -1,0 +1,41 @@
+/* Animasi gaya BitChord: bar bawah ciut saat scroll + player buka/tutup morph.
+   Per BitChord: GlassSpring (damping .72, stiffness 320) dan sheet spring (tanpa pantul, stiffness 195). */
+:root { --bc-spring: cubic-bezier(.3, 1.16, .5, 1); --bc-t: .44s; }
+
+/* ---------- bar bawah: mode inline (scroll turun) ---------- */
+#side, #bar {
+  transition: left var(--bc-t) var(--bc-spring), right var(--bc-t) var(--bc-spring),
+    bottom var(--bc-t) var(--bc-spring), height var(--bc-t) var(--bc-spring),
+    border-radius var(--bc-t) var(--bc-spring), opacity .2s ease;
+}
+#side .panel { transition: flex var(--bc-t) var(--bc-spring); }
+#side nav button, .gear { transition: flex var(--bc-t) var(--bc-spring), opacity .2s ease, transform .1s; }
+
+#app.bc-inline #side { right: calc(100% - 10px - var(--nav-h)); border-radius: calc(var(--nav-h) / 2); cursor: pointer; }
+#app.bc-inline #side nav button:not(.on),
+#app.bc-inline #side .gear:not(.on) { flex: 0 0 0; min-width: 0; padding: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+#app.bc-inline #side .panel:not(:has(button.on)) { flex: 0 0 0; min-width: 0; overflow: hidden; }
+#app.bc-inline #bar {
+  left: calc(10px + var(--nav-h) + 8px);
+  bottom: calc(10px + var(--safe-b));
+  height: var(--nav-h);
+  border-radius: calc(var(--nav-h) / 2);
+}
+#app.bc-inline #bar #prev, #app.bc-inline #bar #bar-like { display: none; }
+#app.bc-inline #main::after { height: calc(var(--nav-h) + 48px + var(--safe-b)); transition: height var(--bc-t) var(--bc-spring); }
+#main::after { transition: height var(--bc-t) var(--bc-spring); }
+
+/* ---------- player: sheet morph dari mini player ---------- */
+#full { animation: none !important; will-change: clip-path, opacity; }
+#full.bc-anim { pointer-events: auto; opacity: clamp(0, calc(var(--bc-p, 1) * 8), 1); }
+#full.bc-anim .fgrid, #full.bc-anim .fhead, #full.bc-anim .fq { opacity: var(--bc-c, 1); }
+#full.bc-anim .fdock { opacity: var(--bc-c, 1); translate: 0 calc((1 - var(--bc-p, 1)) * 42px); }
+#full.bc-anim .fcover {
+  transform-origin: 0 0;
+  transform: translate(var(--bc-dx, 0px), var(--bc-dy, 0px)) scale(var(--bc-sx, 1), var(--bc-sy, 1)) translateX(-50%);
+  border-radius: calc((1 - var(--bc-p, 1)) * (1 - var(--bc-p, 1)) * 120px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #side, #bar, #side .panel, #side nav button, .gear { transition-duration: .01s; }
+}

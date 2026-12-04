@@ -526,7 +526,7 @@ object Island {
         u.eArtist.text = t.artist
         u.eLyric.text = lyricNow()
         u.eq.active = t.playing
-        u.play.setImageResource(if (t.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+        u.play.setImageResource(if (t.playing) R.drawable.ic_bc_pause else R.drawable.ic_bc_play)
         setSpin(u, cfg.spin && t.playing)
         if (u.coverUrl != t.cover) {
             u.coverUrl = t.cover
@@ -918,9 +918,9 @@ object Island {
         }
 
         var ui0: Ui? = null
-        val prev = controlButton(c, cfg, android.R.drawable.ic_media_previous, "step(-1)") { ui0 }
-        val playBtn = controlButton(c, cfg, android.R.drawable.ic_media_play, "toggle()") { ui0 }
-        val next = controlButton(c, cfg, android.R.drawable.ic_media_next, "step(1)") { ui0 }
+        val prev = controlButton(c, cfg, R.drawable.ic_bc_previous, "step(-1)") { ui0 }
+        val playBtn = controlButton(c, cfg, R.drawable.ic_bc_play, "toggle()") { ui0 }
+        val next = controlButton(c, cfg, R.drawable.ic_bc_next, "step(1)") { ui0 }
         if (cfg.showButtons) {
             val controls = LinearLayout(c)
             controls.orientation = LinearLayout.HORIZONTAL

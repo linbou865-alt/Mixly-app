@@ -174,14 +174,14 @@ class PlaybackService : Service() {
             .setOnlyAlertOnce(true)
             .setOngoing(t.playing)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .addAction(action(android.R.drawable.ic_media_previous, R.string.act_prev, ACT_PREV))
+            .addAction(action(R.drawable.ic_bc_previous, R.string.act_prev, ACT_PREV))
             .addAction(
                 action(
-                    if (t.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                    if (t.playing) R.drawable.ic_bc_pause else R.drawable.ic_bc_play,
                     R.string.act_toggle, ACT_TOGGLE
                 )
             )
-            .addAction(action(android.R.drawable.ic_media_next, R.string.act_next, ACT_NEXT))
+            .addAction(action(R.drawable.ic_bc_next, R.string.act_next, ACT_NEXT))
             .addAction(action(if (t.shuffle) R.drawable.ic_ms_shuffle_on else R.drawable.ic_ms_shuffle, R.string.act_shuffle, ACT_SHUFFLE))
             .addAction(action(if (t.liked) R.drawable.ic_ms_heart_on else R.drawable.ic_ms_heart, R.string.act_like, ACT_LIKE))
             .setStyle(style)

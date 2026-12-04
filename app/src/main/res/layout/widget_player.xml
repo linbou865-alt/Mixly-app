@@ -54,7 +54,7 @@
                 android:layout_height="40dp"
                 android:background="@android:color/transparent"
                 android:contentDescription="@string/act_prev"
-                android:src="@android:drawable/ic_media_previous" />
+                android:src="@drawable/ic_bc_previous" />
 
             <ImageButton
                 android:id="@+id/w_play"
@@ -62,7 +62,7 @@
                 android:layout_height="40dp"
                 android:background="@android:color/transparent"
                 android:contentDescription="@string/act_toggle"
-                android:src="@android:drawable/ic_media_play" />
+                android:src="@drawable/ic_bc_play" />
 
             <ImageButton
                 android:id="@+id/w_next"
@@ -70,7 +70,7 @@
                 android:layout_height="40dp"
                 android:background="@android:color/transparent"
                 android:contentDescription="@string/act_next"
-                android:src="@android:drawable/ic_media_next" />
+                android:src="@drawable/ic_bc_next" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
