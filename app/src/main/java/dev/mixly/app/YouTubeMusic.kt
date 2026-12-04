@@ -344,6 +344,34 @@ object YouTubeMusic {
         return out
     }
 
+    /** Album rilis baru (untuk bagian "Rilis baru" di Beranda). */
+    fun newReleases(): JSONArray {
+        val res = web("browse", JSONObject().put("browseId", "FEmusic_new_releases_albums"))
+        val cards = ArrayList<JSONObject>()
+        collect(res, "musicTwoRowItemRenderer", cards)
+        val out = JSONArray()
+        val seen = HashSet<String>()
+        for (c in cards) {
+            val bid = str(c, "navigationEndpoint.browseEndpoint.browseId") ?: continue
+            if (!bid.startsWith("MPRE") || !seen.add(bid)) continue
+            val title = str(c, "title.runs.0.text").orEmpty()
+            if (title.isBlank()) continue
+            val runs = (get(c, "subtitle.runs") as? JSONArray)?.let { a ->
+                (0 until a.length()).map { a.optJSONObject(it)?.optString("text").orEmpty() }
+            }.orEmpty()
+            val parts = if (runs.size > 2 && runs[0] in typeWords) runs.drop(2) else runs
+            out.put(
+                JSONObject()
+                    .put("id", "y:$bid")
+                    .put("title", title)
+                    .put("subtitle", parts.joinToString("").ifBlank { "Album" })
+                    .put("cover", cover(c)),
+            )
+            if (out.length() >= 24) break
+        }
+        return out
+    }
+
     /** kind: "artis" atau "album" (nama rute di halaman). [id] adalah browseId YouTube. */
     fun browse(kind: String, id: String): JSONObject {
         val res = web("browse", JSONObject().put("browseId", id))
@@ -635,6 +663,7 @@ object YouTubeMusic {
         return try {
             when {
                 path == "/yt/import" -> json(importList(uri.getQueryParameter("url").orEmpty()).toString())
+                path == "/yt/new" -> json(newReleases().toString())
                 path == "/yt/tracks" -> json(tracks(uri.getQueryParameter("q").orEmpty()).toString())
                 path == "/yt/entries" -> json(entries(uri.getQueryParameter("q").orEmpty(), uri.getQueryParameter("kind").orEmpty()).toString())
                 path == "/yt/browse" -> json(browse(uri.getQueryParameter("kind").orEmpty(), uri.getQueryParameter("id").orEmpty()).toString())

@@ -52,6 +52,9 @@ class PlaybackService : Service() {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        Island.hideNow()
+        NowPlaying.clear(this)
+        MixlyWidget.push(this, Track.EMPTY)
         super.onDestroy()
     }
 
@@ -105,6 +108,16 @@ class PlaybackService : Service() {
         private const val ACT_NEXT = "dev.mixly.app.NEXT"
 
         @Volatile private var instance: PlaybackService? = null
+
+        /** Dari JS (versi lengkap): notifikasi + Dynamic Island + widget. */
+        fun update(ctx: Context, t: Track) {
+            val prev = NowPlaying.cur
+            NowPlaying.set(ctx, t)
+            val changed = prev.title != t.title || prev.artist != t.artist || prev.playing != t.playing
+            Island.onTrack(ctx, t, changed)
+            MixlyWidget.push(ctx, t)
+            update(ctx, t.title, t.artist, t.playing)
+        }
 
         /** Dari JS. Kalau service sudah jalan, cukup ganti notifikasi (aman dari latar belakang). */
         fun update(ctx: Context, title: String, artist: String, playing: Boolean) {

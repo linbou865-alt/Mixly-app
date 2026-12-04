@@ -55,3 +55,9 @@ Di app Android, sumber utama sekarang YouTube Music, sama seperti APK lama.
 - Lirik tetap dari LRCLIB.
 - Ini cara tidak resmi dan melanggar syarat layanan YouTube. Kalau suatu hari putus, biasanya versi client di `YouTubeMusic.kt` perlu diperbarui.
 - Di browser biasa (tanpa app), sumber tetap Audius atau iTunes.
+
+## Dynamic Island dan widget
+
+- **Dynamic Island** (`Island.kt`): pil kecil di atas layar saat lagu berganti dan app tidak terlihat. Ketuk untuk membesar (sampul, progres, tombol), geser ke atas untuk menutup. Perlu izin "tampil di atas app lain" (Pengaturan > Dynamic Island).
+- **Widget** (`MixlyWidget.kt`): pemutar kecil di layar utama. Tambah lewat Pengaturan > "Tambah widget" atau tahan layar utama > Widget > Mixly.
+- Data lagu dikirim dari `web/android-bridge.js` lewat `Android.stateFull(...)`.

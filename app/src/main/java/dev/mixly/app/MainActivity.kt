@@ -2,12 +2,15 @@ package dev.mixly.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -100,6 +103,16 @@ class MainActivity : Activity() {
         else web.loadUrl("https://$HOST/assets/web/index.html")
     }
 
+    override fun onStart() {
+        super.onStart()
+        Island.onAppVisible(applicationContext, true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Island.onAppVisible(applicationContext, false)
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)
@@ -114,6 +127,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         if (isFinishing) {
+            Island.hideNow()
             stopService(Intent(this, PlaybackService::class.java))
             current = null
             web.destroy()
@@ -126,6 +140,54 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun state(title: String, artist: String, playing: Boolean) {
             PlaybackService.update(applicationContext, title, artist, playing)
+        }
+
+        /** Versi lengkap: sampul + posisi, untuk Dynamic Island dan widget. */
+        @JavascriptInterface
+        fun stateFull(title: String, artist: String, playing: Boolean, cover: String, posMs: Double, durMs: Double) {
+            PlaybackService.update(
+                applicationContext,
+                Track(title, artist, playing, cover, posMs.toLong(), durMs.toLong(), System.currentTimeMillis())
+            )
+        }
+
+        @JavascriptInterface
+        fun canOverlay(): Boolean = Island.canOverlay(applicationContext)
+
+        @JavascriptInterface
+        fun openOverlaySettings() {
+            runOnUiThread {
+                try {
+                    startActivity(
+                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                    )
+                } catch (_: Exception) { /* tidak ada layar izin */ }
+            }
+        }
+
+        @JavascriptInterface
+        fun islandEnabled(): Boolean = Island.enabled(applicationContext)
+
+        @JavascriptInterface
+        fun setIsland(on: Boolean) = Island.setEnabled(applicationContext, on)
+
+        @JavascriptInterface
+        fun islandMode(): String = Island.mode(applicationContext)
+
+        @JavascriptInterface
+        fun setIslandMode(mode: String) = Island.setMode(applicationContext, mode)
+
+        /** Minta peluncur memasang widget. Balik false kalau peluncur tidak mendukung. */
+        @JavascriptInterface
+        fun widgetPin(): Boolean {
+            return try {
+                val m = AppWidgetManager.getInstance(this@MainActivity)
+                if (!m.isRequestPinAppWidgetSupported) return false
+                runOnUiThread { m.requestPinAppWidget(ComponentName(this@MainActivity, MixlyWidget::class.java), null, null) }
+                true
+            } catch (_: Exception) {
+                false
+            }
         }
 
         @JavascriptInterface

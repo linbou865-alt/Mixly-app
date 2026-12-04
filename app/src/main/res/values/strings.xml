@@ -5,4 +5,6 @@
     <string name="act_prev">Sebelumnya</string>
     <string name="act_toggle">Putar / jeda</string>
     <string name="act_next">Berikutnya</string>
+    <string name="widget_desc">Pemutar kecil: sampul, judul, dan tombol putar</string>
+    <string name="widget_idle">Ketuk untuk membuka</string>
 </resources>
