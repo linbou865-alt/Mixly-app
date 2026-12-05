@@ -643,6 +643,335 @@ object YouTubeMusic {
         return JSONObject().put("name", clean(name)).put("tracks", rows)
     }
 
+    // ---------------------------------------------------------------- lirik multi-sumber (referensi: Mixly-main v1)
+
+    private data class LyricLine(val t: Long, val text: String)
+    private data class LyricResult(val lines: List<LyricLine>, val synced: Boolean, val source: String)
+
+    private fun lrcMs(mm: String, ss: String, frac: String?): Long {
+        val base = mm.toLongOrNull()?.times(60000)?.plus((ss.toLongOrNull() ?: 0L) * 1000) ?: return 0L
+        val f = (frac ?: "").trim()
+        val add = when (f.length) {
+            0 -> 0L
+            1 -> (f.toLongOrNull() ?: 0L) * 100L
+            2 -> (f.toLongOrNull() ?: 0L) * 10L
+            else -> (f.take(3).toLongOrNull() ?: 0L)
+        }
+        return base + add
+    }
+
+    private fun parseLrc(text: String): List<LyricLine> {
+        val stamp = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?]""")
+        val meta = Regex("""^\[(ti|ar|al|by|offset|re|ve|length):""", RegexOption.IGNORE_CASE)
+        val out = ArrayList<LyricLine>()
+        for (raw in text.lineSequence()) {
+            val line = raw.trim()
+            if (line.isEmpty() || meta.containsMatchIn(line)) continue
+            val stamps = stamp.findAll(line).toList()
+            if (stamps.isEmpty()) continue
+            val body = line.substring(stamps.last().range.last + 1).trim()
+            for (m in stamps) {
+                out.add(LyricLine(lrcMs(m.groupValues[1], m.groupValues[2], m.groupValues[3].ifBlank { null }), body))
+            }
+        }
+        return out.sortedBy { it.t }.filter { it.text.isNotBlank() || out.size > 1 }
+    }
+
+    private fun lyricsFromLrcLib(title: String, artist: String, durationSec: Int): LyricResult? {
+        fun pick(obj: JSONObject): LyricResult? {
+            val synced = obj.optString("syncedLyrics").orEmpty()
+            val plain = obj.optString("plainLyrics").orEmpty()
+            val lines = if (synced.isNotBlank()) parseLrc(synced) else emptyList()
+            if (lines.isNotEmpty()) return LyricResult(lines, true, "LRCLIB")
+            if (plain.isNotBlank()) return LyricResult(plain.lines().map { LyricLine(0, it.trim()) }.filter { it.text.isNotBlank() }, false, "LRCLIB")
+            return null
+        }
+        try {
+            val getUrl = "https://lrclib.net/api/get?" + listOf(
+                "track_name" to title,
+                "artist_name" to artist,
+                "duration" to durationSec.coerceAtLeast(0).toString(),
+            ).joinToString("&") { (k, v) -> "$k=${Uri.encode(v)}" }
+            val getReq = Request.Builder().url(getUrl).header("User-Agent", "Mixly/1.0 (https://github.com/mixly)").build()
+            http.newCall(getReq).execute().use { r ->
+                if (r.isSuccessful) {
+                    val body = r.body?.string().orEmpty()
+                    if (body.isNotBlank()) pick(JSONObject(body))?.let { return it }
+                }
+            }
+        } catch (_: Exception) { }
+        try {
+            val q = Uri.encode("$artist $title".trim())
+            val req = Request.Builder().url("https://lrclib.net/api/search?q=$q").header("User-Agent", "Mixly/1.0 (https://github.com/mixly)").build()
+            http.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) return null
+                val arr = JSONArray(r.body?.string().orEmpty())
+                var best: LyricResult? = null
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val res = pick(o) ?: continue
+                    if (res.synced) return res
+                    if (best == null) best = res
+                }
+                return best
+            }
+        } catch (_: Exception) { }
+        return null
+    }
+
+    private fun lyricsFromKuGou(title: String, artist: String, durationSec: Int): LyricResult? {
+        try {
+            val keyword = Uri.encode(listOf(title, artist).filter { it.isNotBlank() }.joinToString(" - "))
+            val searchUrl = "http://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=$keyword&duration=${durationSec * 1000}"
+            val req = Request.Builder().url(searchUrl).header("User-Agent", WEB_UA).build()
+            val body = http.newCall(req).execute().use { it.body?.string().orEmpty() }
+            val candidates = JSONObject(body).optJSONArray("candidates") ?: return null
+            if (candidates.length() == 0) return null
+            // pick closest duration
+            var pick: JSONObject? = null
+            var bestDiff = Int.MAX_VALUE
+            for (i in 0 until minOf(candidates.length(), 8)) {
+                val c = candidates.optJSONObject(i) ?: continue
+                val dur = c.optInt("duration", 0) / 1000
+                val diff = if (durationSec > 0 && dur > 0) kotlin.math.abs(dur - durationSec) else 999
+                if (pick == null || diff < bestDiff) { pick = c; bestDiff = diff }
+                if (diff <= 4) break
+            }
+            val chosen = pick ?: candidates.optJSONObject(0) ?: return null
+            val id = chosen.optLong("id").takeIf { it > 0 }?.toString() ?: return null
+            val accesskey = chosen.optString("accesskey").orEmpty().ifBlank { return null }
+            val dlUrl = "http://lyrics.kugou.com/download?ver=1&client=pc&id=$id&accesskey=${Uri.encode(accesskey)}&fmt=lrc&charset=utf8"
+            val dlReq = Request.Builder().url(dlUrl).header("User-Agent", WEB_UA).build()
+            val dlBody = http.newCall(dlReq).execute().use { it.body?.string().orEmpty() }
+            val content = JSONObject(dlBody).optString("content").orEmpty()
+            if (content.isBlank()) return null
+            val decoded = String(android.util.Base64.decode(content, android.util.Base64.DEFAULT), Charsets.UTF_8)
+            val lines = parseLrc(decoded)
+            if (lines.isNotEmpty()) return LyricResult(lines, true, "KuGou")
+        } catch (_: Exception) { }
+        return null
+    }
+
+    private fun lyricsFromGenius(title: String, artist: String): LyricResult? {
+        fun norm(s: String) = s.lowercase().replace(Regex("""\([^)]*\)|\[[^\]]*]"""), " ")
+            .replace(Regex("""[^a-z0-9\s]"""), " ").replace(Regex("""\s+"""), " ").trim()
+        try {
+            val q = Uri.encode("$artist $title".trim())
+            val req = Request.Builder().url("https://genius.com/api/search/multi?q=$q")
+                .header("User-Agent", WEB_UA).header("Accept", "application/json").build()
+            val body = http.newCall(req).execute().use { it.body?.string().orEmpty() }
+            val sections = JSONObject(body).optJSONObject("response")?.optJSONArray("sections") ?: return null
+            val wantTitle = norm(title)
+            val wantArtist = norm(artist)
+            var url: String? = null
+            for (i in 0 until sections.length()) {
+                val sec = sections.optJSONObject(i) ?: continue
+                val hits = sec.optJSONArray("hits") ?: continue
+                for (j in 0 until hits.length()) {
+                    val res = hits.optJSONObject(j)?.optJSONObject("result") ?: continue
+                    val rTitle = norm(res.optString("title"))
+                    val rArtist = norm(res.optJSONObject("primary_artist")?.optString("name").orEmpty())
+                    val titleOk = rTitle.isNotBlank() && (rTitle == wantTitle || wantTitle.contains(rTitle) || rTitle.contains(wantTitle))
+                    val artistOk = wantArtist.isBlank() || rArtist.contains(wantArtist.split(" ").firstOrNull().orEmpty()) || wantArtist.contains(rArtist.split(" ").firstOrNull().orEmpty())
+                    if (titleOk && artistOk) { url = res.optString("url").ifBlank { null }; if (url != null) break }
+                }
+                if (url != null) break
+            }
+            if (url == null) return null
+            val pageReq = Request.Builder().url(url).header("User-Agent", WEB_UA).build()
+            val html = http.newCall(pageReq).execute().use { it.body?.string().orEmpty() }
+            if (html.isBlank()) return null
+            val blocks = Regex("""<div[^>]*data-lyrics-container="true"[^>]*>(.*?)</div>""", RegexOption.DOT_MATCHES_ALL)
+                .findAll(html).map { it.groupValues[1] }.joinToString("\n")
+            if (blocks.isBlank()) return null
+            val text = blocks
+                .replace(Regex("""<br\s*/?>"""), "\n")
+                .replace(Regex("""<[^>]+>"""), "")
+                .replace("&amp;", "&").replace("&quot;", "\"").replace("&#x27;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ")
+                .lines()
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .filterNot { it.startsWith("[") && it.endsWith("]") && it.length < 80 } // section headers kept? actually nice to keep; comment says keep
+            // keep section headers but clean junk
+            val cleaned = blocks
+                .replace(Regex("""<br\s*/?>"""), "\n")
+                .replace(Regex("""<[^>]+>"""), "")
+                .replace("&amp;", "&").replace("&quot;", "\"").replace("&#x27;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ").replace("&#39;", "'")
+                .lines().map { it.trim() }.filter { it.isNotEmpty() }
+                .filterNot { it.matches(Regex("""^\d*Contributor.*""")) || it.contains("Read More") || it.startsWith("You might also like") }
+            if (cleaned.isEmpty()) return null
+            return LyricResult(cleaned.map { LyricLine(0, it) }, false, "Genius")
+        } catch (_: Exception) { }
+        return null
+    }
+
+    private fun ytText(node: Any?): String = when (node) {
+        is JSONObject -> {
+            val runs = node.optJSONArray("runs")
+            if (runs != null) (0 until runs.length()).joinToString("") { runs.optJSONObject(it)?.optString("text").orEmpty() }
+            else node.optString("text", node.optString("simpleText", ""))
+        }
+        is JSONArray -> (0 until node.length()).joinToString("") { ytText(node.opt(it)) }
+        else -> ""
+    }
+
+    private fun browseMobile(browseId: String, params: String?): JSONObject {
+        val ctx = JSONObject().put("client", JSONObject()
+            .put("clientName", "ANDROID_MUSIC")
+            .put("clientVersion", "7.21.50")
+            .put("androidSdkVersion", 31)
+            .put("hl", "id").put("gl", "ID")
+            .put("visitorData", visitor() ?: ""))
+        val body = JSONObject().put("context", ctx).put("browseId", browseId)
+        if (!params.isNullOrBlank()) body.put("params", params)
+        val req = Request.Builder().url("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false")
+            .post(body.toString().toRequestBody(JSON))
+            .header("User-Agent", "com.google.android.apps.youtube.music/7.21.50 (Linux; U; Android 12) gzip")
+            .header("X-YouTube-Client-Name", "21")
+            .header("X-YouTube-Client-Version", "7.21.50")
+            .header("Origin", "https://music.youtube.com")
+            .build()
+        http.newCall(req).execute().use { r ->
+            val text = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw IllegalStateException("YouTube HTTP ${r.code}")
+            return JSONObject(text)
+        }
+    }
+
+    private fun lyricsFromYouTubeMusic(videoId: String): LyricResult? {
+        if (!Regex("""[A-Za-z0-9_-]{11}""").matches(videoId)) return null
+        try {
+            val next = web("next", JSONObject().put("videoId", videoId).put("enablePersistentPlaylistPanel", false).put("isAudioOnly", true))
+            val tabs = ArrayList<JSONObject>()
+            collect(next, "tabRenderer", tabs)
+            var browseId: String? = null
+            var params: String? = null
+            // Prefer tab explicitly named Lyrics, else fallback to second tab's browseEndpoint.
+            for (tab in tabs) {
+                val label = ytText(tab.opt("title")).ifBlank { ytText(tab.opt("tabTitle")) }
+                val ep = get(tab, "endpoint.browseEndpoint") as? JSONObject
+                    ?: get(tab, "tabEndpoint.browseEndpoint") as? JSONObject
+                    ?: get(tab, "content.musicQueueRenderer.content.playlistPanelRenderer.header.musicQueueHeaderRenderer") // not right
+                val endpoint = tab.optJSONObject("endpoint")?.optJSONObject("browseEndpoint")
+                    ?: tab.optJSONObject("tabRenderer")?.optJSONObject("endpoint")?.optJSONObject("browseEndpoint")
+            }
+            // Robust scan for browseEndpoint with lyrics-looking tab title or MPLYT id
+            fun scanForLyricsEndpoint(node: Any?): Pair<String, String?>? {
+                when (node) {
+                    is JSONObject -> {
+                        val titleText = ytText(node.opt("title")).lowercase()
+                        val ep = (node.optJSONObject("endpoint") ?: node.optJSONObject("navigationEndpoint"))?.optJSONObject("browseEndpoint")
+                        if (ep != null) {
+                            val bid = ep.optString("browseId")
+                            if (bid.startsWith("MPLYt") || titleText == "lyrics" || titleText == "lirik") {
+                                return bid to ep.optString("params").ifBlank { null }
+                            }
+                        }
+                        for (k in node.keys()) { scanForLyricsEndpoint(node.opt(k))?.let { return it } }
+                    }
+                    is JSONArray -> { for (i in 0 until node.length()) scanForLyricsEndpoint(node.opt(i))?.let { return it } }
+                }
+                return null
+            }
+            // also check tabRenderer list specifically
+            var endpointPair: Pair<String, String?>? = null
+            for (tab in tabs) {
+                val titleText = ytText(tab.opt("title")).lowercase()
+                val ep = tab.optJSONObject("endpoint")?.optJSONObject("browseEndpoint")
+                if (ep != null) {
+                    val bid = ep.optString("browseId")
+                    if (bid.startsWith("MPLYt") || titleText.contains("lyric") || titleText.contains("lirik")) {
+                        endpointPair = bid to ep.optString("params").ifBlank { null }; break
+                    }
+                }
+            }
+            if (endpointPair == null) {
+                // fallback: second tabRenderer with browse endpoint
+                val eps = tabs.mapNotNull { it.optJSONObject("endpoint")?.optJSONObject("browseEndpoint") }
+                val ep = eps.getOrNull(1) ?: eps.firstOrNull { it.optString("browseId").startsWith("MPLYt") }
+                if (ep != null) endpointPair = ep.optString("browseId") to ep.optString("params").ifBlank { null }
+            }
+            if (endpointPair == null) endpointPair = scanForLyricsEndpoint(next)
+            val (bid, bparams) = endpointPair ?: return null
+            if (bid.isBlank()) return null
+
+            val page = try { browseMobile(bid, bparams) } catch (_: Exception) { web("browse", JSONObject().put("browseId", bid).apply { if (!bparams.isNullOrBlank()) put("params", bparams) }) }
+
+            // timed lyrics (mobile): timedLyricsData array
+            fun findTimed(node: Any?): JSONArray? {
+                when (node) {
+                    is JSONObject -> {
+                        val arr = node.optJSONArray("timedLyricsData")
+                        if (arr != null) return arr
+                        for (k in node.keys()) { findTimed(node.opt(k))?.let { return it } }
+                    }
+                    is JSONArray -> for (i in 0 until node.length()) { findTimed(node.opt(i))?.let { return it } }
+                }
+                return null
+            }
+            val timed = findTimed(page)
+            if (timed != null && timed.length() > 0) {
+                val lines = ArrayList<LyricLine>()
+                for (i in 0 until timed.length()) {
+                    val o = timed.optJSONObject(i) ?: continue
+                    val text = o.optString("lyricLine").trim()
+                    if (text.isEmpty()) continue
+                    val cue = o.optJSONObject("cueRange") ?: continue
+                    val start = cue.optString("startTimeMilliseconds").toLongOrNull() ?: continue
+                    val end = cue.optString("endTimeMilliseconds").toLongOrNull()
+                    lines.add(LyricLine(start, text))
+                    // end currently unused but parsed for future word-sync
+                }
+                if (lines.isNotEmpty()) return LyricResult(lines.sortedBy { it.t }, true, "YouTube Music")
+            }
+
+            // plain lyrics (description shelf / runs)
+            val shelves = ArrayList<JSONObject>()
+            collect(page, "musicDescriptionShelfRenderer", shelves)
+            val shelf = shelves.firstOrNull()
+            if (shelf != null) {
+                val desc = shelf.optJSONObject("description")
+                val text = ytText(desc).trim()
+                if (text.isNotBlank()) {
+                    val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { LyricLine(0, it) }
+                    if (lines.isNotEmpty()) return LyricResult(lines, false, "YouTube Music")
+                }
+            }
+        } catch (_: Exception) { }
+        return null
+    }
+
+    private fun fetchLyrics(title: String, artist: String, durationSec: Int, videoId: String?): JSONObject {
+        val errors = ArrayList<String>()
+        fun trySource(name: String, block: () -> LyricResult?): LyricResult? = try { block() } catch (e: Exception) { errors.add("$name: ${e.message ?: "error"}"); null }
+
+        val candidates = ArrayList<LyricResult>()
+        // Priority similar to v1 spirit: YT Music (exact video) -> LRCLIB -> KuGou -> Genius
+        if (!videoId.isNullOrBlank()) trySource("YouTube Music") { lyricsFromYouTubeMusic(videoId) }?.let { candidates.add(it) }
+        trySource("LRCLIB") { lyricsFromLrcLib(title, artist, durationSec) }?.let { candidates.add(it) }
+        // prefer synced candidate early
+        val syncedNow = candidates.firstOrNull { it.synced }
+        if (syncedNow != null) return lyricJson(syncedNow)
+        trySource("KuGou") { lyricsFromKuGou(title, artist, durationSec) }?.let { candidates.add(it) }
+        val synced2 = candidates.firstOrNull { it.synced }
+        if (synced2 != null) return lyricJson(synced2)
+        trySource("Genius") { lyricsFromGenius(title, artist) }?.let { candidates.add(it) }
+
+        val best = candidates.firstOrNull { it.synced } ?: candidates.firstOrNull()
+        if (best != null) return lyricJson(best)
+        return JSONObject().put("found", false).put("error", errors.firstOrNull() ?: "Lirik tidak ditemukan")
+    }
+
+    private fun lyricJson(r: LyricResult): JSONObject {
+        val arr = JSONArray()
+        for (l in r.lines) arr.put(JSONObject().put("t", l.t).put("text", l.text))
+        return JSONObject()
+            .put("found", true)
+            .put("synced", r.synced)
+            .put("source", r.source)
+            .put("lines", arr)
+    }
+
     // ---------------------------------------------------------------- pintu masuk dari MainActivity
 
     private fun json(text: String): WebResourceResponse = WebResourceResponse(
@@ -667,6 +996,12 @@ object YouTubeMusic {
                 path == "/yt/tracks" -> json(tracks(uri.getQueryParameter("q").orEmpty()).toString())
                 path == "/yt/entries" -> json(entries(uri.getQueryParameter("q").orEmpty(), uri.getQueryParameter("kind").orEmpty()).toString())
                 path == "/yt/browse" -> json(browse(uri.getQueryParameter("kind").orEmpty(), uri.getQueryParameter("id").orEmpty()).toString())
+                path == "/yt/lyrics" -> json(fetchLyrics(
+                    uri.getQueryParameter("title").orEmpty(),
+                    uri.getQueryParameter("artist").orEmpty(),
+                    uri.getQueryParameter("duration")?.toIntOrNull() ?: 0,
+                    uri.getQueryParameter("videoId"),
+                ).toString())
                 path.startsWith("/yt/stream/") -> stream(path.removePrefix("/yt/stream/"), rangeHeader)
                 path.startsWith("/yt/info/") -> {
                     val id = path.removePrefix("/yt/info/")

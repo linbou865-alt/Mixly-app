@@ -229,17 +229,30 @@ const api = {
     return { title: pl.playlist_name, artist: pl.user && pl.user.name, subtitle: pl.is_album ? "Album" : "Playlist", cover: aCover(pl.artwork), songs: (t || []).filter(okA).map(mapA), sections: [] };
   },
   async lyrics(s, dur) {
+    // Di app Android: pakai endpoint native multi-sumber (YT Music/LRCLIB/KuGou/Genius).
+    if (window.Android) {
+      const q = new URLSearchParams({ title: s.title || "", artist: s.artist || "" });
+      if (dur > 0) q.set("duration", String(Math.round(dur)));
+      if (s && s.id && !s.local) q.set("videoId", s.id);
+      try {
+        const r = await fetch("/yt/lyrics?" + q);
+        const j = await r.json().catch(() => null);
+        if (j && j.found && Array.isArray(j.lines) && j.lines.length) {
+          return { lines: j.lines.map((l) => ({ t: (+l.t || 0) / 1000, text: String(l.text || "") })), synced: !!j.synced, source: j.source || "" };
+        }
+      } catch { /* fallback ke LRCLIB web */ }
+    }
     const q = new URLSearchParams({ track_name: s.title, artist_name: s.artist });
     if (dur > 0) q.set("duration", Math.round(dur));
     try {
       const r = await fetch("https://lrclib.net/api/get?" + q);
-      if (r.ok) { const j = await r.json(); if (j.syncedLyrics || j.plainLyrics) return { synced: j.syncedLyrics, plain: j.plainLyrics }; }
+      if (r.ok) { const j = await r.json(); if (j.syncedLyrics || j.plainLyrics) return { synced: j.syncedLyrics, plain: j.plainLyrics, source: "LRCLIB" }; }
     } catch { /* coba pencarian */ }
     const r = await fetch("https://lrclib.net/api/search?q=" + encodeURIComponent(`${s.artist} ${s.title}`));
     if (!r.ok) return null;
     const arr = await r.json();
     const hit = arr.find((x) => x.syncedLyrics) || arr.find((x) => x.plainLyrics);
-    return hit ? { synced: hit.syncedLyrics, plain: hit.plainLyrics } : null;
+    return hit ? { synced: hit.syncedLyrics, plain: hit.plainLyrics, source: "LRCLIB" } : null;
   },
 };
 async function resolveUrl(s) {
@@ -296,15 +309,15 @@ const cur = () => q.list[q.i];
 function bindAudio(el) {
   el.addEventListener("timeupdate", () => { if (el === A) updateTime(); });
   el.addEventListener("durationchange", () => { if (el === A) updateTime(); });
-  el.addEventListener("play", () => { if (el === A) refreshUi(); });
-  el.addEventListener("pause", () => { if (el === A) refreshUi(); });
+  el.addEventListener("play", () => { if (el === A) { refreshUi(); startLyricAnim(); } });
+  el.addEventListener("pause", () => { if (el === A) { refreshUi(); stopLyricAnim(); paintLyricProgress(); } });
   el.addEventListener("playing", () => {
     if (el._t0 != null) {
       const ms = Math.round(performance.now() - el._t0);
       el._t0 = null;
       recordStat({ title: el._s ? el._s.title : "", ms, warm: !!el._warm, at: Date.now() });
     }
-    if (el === A) refreshUi();
+    if (el === A) { refreshUi(); startLyricAnim(); }
   });
   el.addEventListener("ended", () => { if (el !== A) return; if (q.repeat === "one") { A.currentTime = 0; A.play(); } else step(1); });
   el.addEventListener("error", () => {
@@ -447,7 +460,7 @@ function updateTime() {
   if (!dragging && ok) seeks().forEach((el) => (el.value = Math.round((A.currentTime / A.duration) * 1000)));
   seeks().forEach(fillRange);
   ensureLyrics();
-  syncLyrics();
+  if (fullTab === "lirik") { syncLyrics(); paintLyricProgress(); } else syncLyrics();
 }
 seeks().forEach((el) => {
   el.addEventListener("input", (e) => {
@@ -479,7 +492,12 @@ $$("#bar-like, #f-like").forEach((b) => (b.onclick = () => toggleLike(cur())));
 
 function refreshUi() {
   const s = cur();
-  const playing = !!s && !A.paused && !A.ended;
+  const hasSong = !!s;
+  const playing = hasSong && !A.paused && !A.ended;
+  document.body.classList.toggle("has-player", hasSong);
+  const bar = $("#bar");
+  bar.hidden = !hasSong;
+  bar.setAttribute("aria-hidden", String(!hasSong));
   const pi = `<svg class="i fill"><use href="#i-${playing ? "pause" : "play"}"/></svg>`;
   $("#toggle").innerHTML = pi;
   $("#f-toggle").innerHTML = pi;
@@ -488,7 +506,7 @@ function refreshUi() {
   const c = $("#bar-cover"), ph = $("#bar-ph");
   if (s && s.cover) { c.src = s.cover; c.hidden = false; ph.hidden = true; }
   else { c.hidden = true; ph.hidden = false; ph.style.cssText = phStyle(s ? s.title : "x"); }
-  const lk = !!s && isLiked(s.id);
+  const lk = hasSong && isLiked(s.id);
   $$("#bar-like, #f-like").forEach((b) => { b.innerHTML = icon("heart", lk); b.classList.toggle("on", lk); });
   $$("#shuffle, #f-shuffle").forEach((b) => b.classList.toggle("on", q.shuffle));
   $$("#repeat, #f-repeat").forEach((r) => {
@@ -497,10 +515,12 @@ function refreshUi() {
     r.innerHTML = icon("repeat") + (q.repeat === "one" ? '<b class="one">1</b>' : "");
   });
   $$(".row[data-id]").forEach((row) => row.classList.toggle("cur", !!s && row.dataset.id === s.id));
+  $$(".bcr[data-sid], .bc-card[data-sid], .bc-pick[data-sid]").forEach((el) => { const on = !!s && el.dataset.sid === s.id; el.classList.toggle("cur", on); el.classList.toggle("pl", on && playing); });
   $("#f-artist").classList.toggle("link", !!(s && s.artistId));
   document.title = s ? `${s.title} · Mixly` : "Mixly";
   if (!$("#panel").hidden) renderPanel();
-  if (!$("#full").hidden) renderFull();
+  if (!$("#full").hidden && hasSong) renderFull();
+  if (!hasSong && !$("#full").hidden) openFull(false);
   updateBackdrop();
   if ("mediaSession" in navigator && s) {
     try { navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: s.artist, artwork: s.cover ? [{ src: s.cover }] : [] }); } catch { /* ignore */ }
@@ -822,24 +842,70 @@ const relBlock = () => {
   return R.list.length ? sectionHtml({ kind: "album", title: "Rilis baru", items: R.list }) : "";
 };
 
+/* ---------- Beranda gaya BitChord (HomeScreen.kt) ---------- */
+// Judul rak ikut BitChord: locale id memakai "Terbaru", sisanya jatuh ke bahasa Inggris. Ganti di sini kalau mau diterjemah.
+const BC_TXT = { picks: "Top Picks for You", made: "Made for You", recents: "Terbaru", again: "Listen again", mood: "Find Your Mood", all: "Show all", mixed: "Mixed for you", fresh: "New releases", trending: "Trending" };
+// Find Your Mood: tujuh mood inti BitChord (warna dasar + sorot), dan kata cari yang dipakai Mixly.
+const BC_MOODS = [["Energy", "#1ebd38", "#e2f6a2", "Energy"], ["Relax", "#31aff3", "#b4e9ff", "Relax"], ["Feeling Blue", "#253ab2", "#6cc4ff", "Sad"], ["Feel Good", "#f2a900", "#ffe8a0", "Feel good"], ["Focus", "#f28400", "#ffd6a4", "Fokus"], ["Heartbreak", "#ea3520", "#ffa690", "Heartbreak"], ["Love", "#f34ca0", "#ffb8dc", "Romance"]];
+const bcBars = '<span class="bc-bars"><i></i><i></i><i></i></span>';
+const bcState = (s) => { const c = cur(); const on = !!(c && s && c.id === s.id); return on ? (!A.paused && !A.ended ? " cur pl" : " cur") : ""; };
+const bcHead = (t, sub, extra) => `<div class="bc-sh"><div class="tx"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>${extra || ""}</div>`;
+const bcShelf = (t, sub, cards, extra) => `<section class="bc-shelf">${bcHead(t, sub, extra)}<div class="bc-row">${cards}</div></section>`;
+const bcSk = (kind) => `<section class="bc-shelf"><div class="bc-sk line skeleton-shimmer"></div><div class="bc-row">${[0, 1, 2].map(() => `<div class="bc-sk ${kind} skeleton-shimmer"></div>`).join("")}</div></section>`;
+const bcPlay = (key, i, s) => `data-act="play" data-list="${key}" data-i="${i}" data-id="${esc(s.id)}" data-sid="${esc(s.id)}"`;
+const bcCard = (attrs, cover, t, sub, s) => `<button class="bc-card${bcState(s)}" ${attrs}><span class="bc-art">${cover}${bcBars}</span><b>${esc(t)}</b><small>${esc(sub)}</small></button>`;
+const bcSongs = (arr) => { const key = listKey(arr); return arr.map((s, i) => bcCard(bcPlay(key, i, s), art(s), s.title, s.artist, s)).join(""); };
+// Recents / Listen again: empat baris per kolom, geser samping (RecentShelf + CompactTrackRow)
+function bcRecent(title, sub, arr) {
+  const key = listKey(arr), cols = [];
+  for (let i = 0; i < arr.length; i += 4) {
+    cols.push(arr.slice(i, i + 4).map((s, j) => `<div class="bcr${bcState(s)}" ${bcPlay(key, i + j, s)} tabindex="0"><span class="bc-art">${art(s)}${bcBars}</span><span class="tx"><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></span><button class="bc-more" data-act="menu" data-id="${esc(s.id)}" title="Lainnya" aria-label="Lainnya"><svg class="i"><use href="#i-bc-more"/></svg></button></div>`).join(""));
+  }
+  return `<section class="bc-shelf">${bcHead(title, sub)}<div class="bc-row rec">${cols.map((c) => `<div class="bc-col">${c}</div>`).join("")}</div></section>`;
+}
+// Top Picks: kartu 3:4, sampul persegi larut ke blur di bawahnya, teks di kaki kartu (TopPickCard, ReleaseArt)
+const bcPick = (s, i, key) => `<button class="bc-pick${bcState(s)}" ${bcPlay(key, i, s)}><span class="blur">${s.cover ? `<img src="${esc(s.cover)}" alt="">` : `<span class="ph" style="${phStyle(s.title)}"></span>`}</span><span class="shade"></span><span class="cv">${art(s)}</span>${bcBars}<span class="cap"><small class="ey">${esc(BC_TXT.made)}</small><b>${esc(s.title)}</b><small class="sb">${esc(s.artist)}</small></span></button>`;
+const bcPicks = () => {
+  ensurePicks();
+  const P = HOME.picks;
+  if (P.state === "load") return bcSk("pick");
+  if (!P.list.length) return "";
+  const l = P.list.slice(0, 10), key = listKey(l);
+  return `<section class="bc-shelf">${bcHead(BC_TXT.picks)}<div class="bc-row">${l.map((s, i) => bcPick(s, i, key)).join("")}</div></section>`;
+};
+const bcMood = () => bcShelf(BC_TXT.mood, "", BC_MOODS.map(([n, base, hi, q]) => `<button class="bc-card bc-mood" data-act="search" data-q="${esc(q)} music" style="--base:${base};--hi:${hi}"><span class="bc-art"><svg class="mk" viewBox="0 0 730 484" aria-hidden="true"><use href="#i-bc-logo"/></svg></span><b>${esc(n)}</b></button>`).join(""), `<button class="bc-all" data-act="go" data-to="cari">${esc(BC_TXT.all)}</button>`);
+const bcMixes = () => {
+  ensureMixes();
+  const M = HOME.mixes;
+  if (M.state === "load") return bcSk("card");
+  if (!M.list.length) return "";
+  return bcShelf(BC_TXT.mixed, "", M.list.map((m, i) => `<button class="bc-card" data-act="go" data-to="koleksi" data-arg="mix:${i}"><span class="bc-art">${genCover(m.g, "shuffle")}</span><b>${esc(m.name)}</b><small>${esc(m.sub)}</small></button>`).join(""));
+};
+const bcRel = () => {
+  ensureRel();
+  const R = HOME.rel;
+  if (R.state === "load") return bcSk("card");
+  if (!R.list.length) return "";
+  return bcShelf(BC_TXT.fresh, "", R.list.map((e) => `<button class="bc-card" data-act="open-album" data-id="${esc(e.id)}" data-name="${esc(e.title)}"><span class="bc-art">${art(e)}</span><b>${esc(e.title)}</b><small>${esc(e.subtitle)}</small></button>`).join(""));
+};
+const bcTrend = () => {
+  ensureTrending();
+  if (trend.state === "load") return bcSk("card");
+  if (trend.state === "err") return `<div class="bc-empty">Gagal mengambil data. Coba sumber lain di Pengaturan atau cek koneksi.</div>`;
+  return trend.list.length ? bcShelf(BC_TXT.trending, "", bcSongs(trend.list)) : "";
+};
+
 const views = {
   beranda() {
-    const h = new Date().getHours();
-    const hi = h < 11 ? "Selamat pagi" : h < 15 ? "Selamat siang" : h < 18 ? "Selamat sore" : "Selamat malam";
-    const rec = recent(12), top = topPlayed(12);
-    let html = `<h1>${hi}</h1>`;
-    if (rec.length) {
-      const first = rec.slice(0, 6), key = listKey(rec);
-      html += `<div class="picks">${first.map((s, i) => `<button class="pick" data-act="play" data-list="${key}" data-i="${i}" data-id="${esc(s.id)}">${art(s)}<span class="t">${esc(s.title)}</span></button>`).join("")}</div>`;
-    } else {
-      html += `<div class="card note">Belum ada riwayat. Pilih lagu dari Trending di bawah atau buka Cari di bawah, dan lagu yang kamu putar muncul di sini.</div>`;
-    }
-    html += streakCard() + moodChips();
-    if (rec.length) html += sec("history", "Terakhir diputar") + rail(rec);
-    html += picksBlock() + mixBlock() + relBlock();
-    html += trendBlock(false);
-    if (top.length) html += sec("trend", "Andalanmu") + rail(top);
-    return html;
+    const rec = recent(20), top = topPlayed(20);
+    // Urutan HomeScreen.kt: logo, Top Picks, Recents, Find Your Mood, rak lain.
+    let html = `<div class="bc-home"><div class="bc-title"><div class="lg"><svg class="bc-logo" viewBox="0 0 730 484" aria-hidden="true"><use href="#i-bc-logo"/></svg></div></div>`;
+    html += bcPicks();
+    html += rec.length ? bcRecent(BC_TXT.recents, "", rec) : `<div class="bc-empty">Belum ada riwayat. Pilih lagu dari Trending di bawah atau buka Cari, dan lagu yang kamu putar muncul di sini.</div>`;
+    html += bcMood();
+    if (top.length) html += bcRecent(BC_TXT.again, "", top);
+    html += bcMixes() + bcRel() + bcTrend();
+    return html + `</div>`;
   },
 
   cari() {
@@ -1329,7 +1395,7 @@ function renderFull() {
   $("#f-thumb").innerHTML = cv;
   $("#f-src").textContent = q.list.length ? `Antrean · ${q.i + 1}/${q.list.length}` : "Antrean";
   loadBadge(s);
-  if (s && lyrShown !== s.id) { lyrShown = s.id; applyLyrics({ state: "load", lines: [], synced: false }); }
+  if (s && lyrShown !== s.id) { lyrShown = s.id; lyrFor = ""; applyLyrics({ state: "load", lines: [], synced: false }); }
   $("#fbg").style.setProperty("--fb", s && s.cover ? `url("${s.cover.replace(/["\\]/g, "")}")` : "none");
   const key = queueKey();
   $("#f-queue").innerHTML = q.list.map((x, i) => `<button class="ql${i === q.i ? " cur" : ""}" data-act="play" data-list="${key}" data-i="${i}" data-id="${esc(x.id)}"><b>${esc(x.title)}</b><small>${esc(x.artist)}</small></button>`).join("");
@@ -1340,8 +1406,18 @@ function renderFull() {
   }
 }
 function openFull(on) {
-  $("#full").hidden = !on;
-  if (on) { openPanel(false); fullId = ""; lyrFor = ""; lyrShown = ""; setFullTab("cover"); renderFull(); ensureLyrics(); }
+  const f = $("#full");
+  if (on) {
+    openPanel(false); fullId = ""; lyrFor = ""; lyrShown = ""; setFullTab("cover"); renderFull(); ensureLyrics();
+    f.hidden = false;
+    f.classList.remove("closing");
+    requestAnimationFrame(() => f.classList.add("show"));
+  } else {
+    f.classList.remove("show");
+    f.classList.add("closing");
+    clearTimeout(f._hideT);
+    f._hideT = setTimeout(() => { if (!f.classList.contains("show")) { f.hidden = true; f.classList.remove("closing"); stopLyricAnim(); } }, 280);
+  }
 }
 /* Tombol back Android: tutup lapisan paling atas dulu. true = sudah diurus. */
 window.mixlyBack = function () {
@@ -1357,13 +1433,37 @@ window.mixlyBack = function () {
   if (route.name !== "beranda") { go("beranda", undefined, true); return true; } // tab lain: ke Beranda
   return false;                                           // Beranda: baru keluar app
 };
-$("#open-full").onclick = () => openFull(true);
+$("#open-full").onclick = () => { if (cur()) openFull(true); };
 $("#close-full").onclick = () => openFull(false);
 
-/* ---------- lirik (LRCLIB) di layar penuh ---------- */
-const lyr = { state: "load", lines: [], synced: false, idx: -1 };
+/* ---------- lirik (multi-sumber) di layar penuh ---------- */
+const lyr = { state: "load", lines: [], synced: false, idx: -1, source: "" };
 const lyrCache = new Map();
 let lyrFor = "", lyrShown = "", playingId = "", fullTab = "cover";
+let lyrScrollRaf = 0, lyrAnimRaf = 0, lyrUserScrollUntil = 0;
+let lyrProgScroll = false;
+function scrollLyricTo(node, force) {
+  const box = $("#f-lyrics");
+  if (!box || !node) return;
+  if (!force && Date.now() < lyrUserScrollUntil) return;
+  const target = Math.max(0, node.offsetTop - box.clientHeight * 0.38 + node.clientHeight / 2);
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (force || reduce) { cancelAnimationFrame(lyrScrollRaf); lyrScrollRaf = 0; lyrProgScroll = true; box.scrollTop = target; requestAnimationFrame(() => { lyrProgScroll = false; }); return; }
+  cancelAnimationFrame(lyrScrollRaf);
+  const start = box.scrollTop, dist = target - start;
+  const dur = Math.min(620, Math.max(340, Math.abs(dist) * 0.42));
+  const t0 = performance.now();
+  if (Math.abs(dist) < 2) { box.scrollTop = target; lyrScrollRaf = 0; return; }
+  const ease = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / dur);
+    lyrProgScroll = true;
+    box.scrollTop = start + dist * ease(p);
+    if (p < 1) lyrScrollRaf = requestAnimationFrame(step);
+    else { lyrScrollRaf = 0; requestAnimationFrame(() => { lyrProgScroll = false; }); }
+  };
+  lyrScrollRaf = requestAnimationFrame(step);
+}
 function parseLrc(txt) {
   const out = [];
   for (const raw of txt.split(/\r?\n/)) {
@@ -1381,17 +1481,20 @@ function renderLyrics() {
   const el = $("#f-lyrics");
   if (lyr.state === "load") el.innerHTML = '<p class="lmsg">Memuat lirik...</p>';
   else if (lyr.state === "none") el.innerHTML = '<p class="lmsg">Lirik tidak ditemukan.</p>';
-  else el.innerHTML = lyr.lines.map((l, i) => `<p class="ly${lyr.synced ? "" : " plain"}" data-i="${i}"${lyr.synced ? ` data-t="${l.t}"` : ""}>${l.text ? esc(l.text) : lyr.synced ? "♪" : ""}</p>`).join("");
+  else {
+    const src = lyr.source ? `<p class="lsrc">Sumber: ${esc(lyr.source)}</p>` : "";
+    el.innerHTML = src + lyr.lines.map((l, i) => `<p class="ly${lyr.synced ? "" : " plain"}" data-i="${i}"${lyr.synced ? ` data-t="${l.t}"` : ""} style="--d:${Math.min(i, 18)}">${l.text ? esc(l.text) : (lyr.synced ? "♪" : "")}</p>`).join("");
+  }
   if (lyr.state === "ok") el.insertAdjacentHTML("beforeend", `<p class="lcopy"><button class="btn soft" data-act="lyr-copy">${icon("share")}Salin lirik</button></p>`);
   lyr.idx = -1;
-  if (lyr.state === "ok" && !lyr.synced) el.scrollTop = 0;
+  if (lyr.state === "ok" && el) el.scrollTop = 0;
   syncLyrics(true);
 }
 function applyLyrics(r) { Object.assign(lyr, r); renderLyrics(); }
 function syncLyrics(force) {
   if ($("#full").hidden) return;
   if (!lyr.synced || lyr.state !== "ok") { $("#f-line").textContent = ""; return; }
-  const t = A.currentTime + 0.25;
+  const t = A.currentTime + 0.18;
   let lo = 0, hi = lyr.lines.length - 1, i = -1;
   while (lo <= hi) { const mid = (lo + hi) >> 1; if (lyr.lines[mid].t <= t) { i = mid; lo = mid + 1; } else hi = mid - 1; }
   if (i === lyr.idx && !force) return;
@@ -1399,9 +1502,31 @@ function syncLyrics(force) {
   $("#f-line").textContent = i >= 0 ? lyr.lines[i].text : "";
   if (fullTab !== "lirik") return;
   const ps = $$("#f-lyrics .ly");
-  ps.forEach((p, k) => p.classList.toggle("cur", k === i));
-  const c = ps[i] || ps[0];
-  if (c) c.scrollIntoView({ block: "center", behavior: force ? "auto" : "smooth" });
+  ps.forEach((p, k) => {
+    const d = i < 0 ? k : Math.abs(k - i);
+    p.classList.toggle("cur", k === i);
+    p.classList.toggle("near", d === 1);
+    p.classList.toggle("mid", d === 2);
+    p.classList.toggle("past", i >= 0 && k < i && d > 2);
+    p.classList.toggle("far", i >= 0 ? d > 3 : k > 4);
+  });
+  const c = ps[i >= 0 ? i : 0];
+  if (c) scrollLyricTo(c, !!force);
+  paintLyricProgress();
+}
+
+function paintLyricProgress() {
+  if (!lyr.synced || lyr.state !== "ok" || fullTab !== "lirik") return;
+  const ps = $$("#f-lyrics .ly");
+  const i = lyr.idx;
+  if (i < 0 || !ps[i]) return;
+  const curLine = lyr.lines[i];
+  const next = lyr.lines[i + 1];
+  const t = A.currentTime + 0.18;
+  const dur = next ? Math.max(0.8, next.t - curLine.t) : Math.max(1.2, (A.duration || curLine.t + 3) - curLine.t);
+  const p = Math.max(0, Math.min(1, (t - curLine.t) / dur));
+  ps[i].style.setProperty("--p", (p * 100).toFixed(2) + "%");
+  ps[i].style.setProperty("--glow", (0.18 + p * 0.18).toFixed(3));
 }
 function ensureLyrics() {
   if ($("#full").hidden) return;
@@ -1416,13 +1541,29 @@ function ensureLyrics() {
   api.lyrics(s, s.src ? s.dur : A.duration)
     .then((r) => {
       let res = null;
-      if (r && r.synced) { const lines = parseLrc(r.synced); if (lines.length) res = { state: "ok", lines, synced: true }; }
-      if (!res && r && r.plain) res = { state: "ok", synced: false, lines: r.plain.split(/\r?\n/).map((text) => ({ t: 0, text: text.trim() })) };
-      res = res || { state: "none", lines: [], synced: false };
+      if (r && Array.isArray(r.lines) && r.lines.length) {
+        res = { state: "ok", lines: r.lines, synced: !!r.synced, source: r.source || "" };
+      }
+      if (!res && r && r.synced) { const lines = parseLrc(r.synced); if (lines.length) res = { state: "ok", lines, synced: true, source: r.source || "" }; }
+      if (!res && r && r.plain) res = { state: "ok", synced: false, source: r.source || "", lines: r.plain.split(/\r?\n/).map((text) => ({ t: 0, text: text.trim() })).filter((l) => l.text) };
+      res = res || { state: "none", lines: [], synced: false, source: "" };
       lyrCache.set(id, res);
       if (cur() && cur().id === id) applyLyrics(res);
     })
-    .catch(() => { if (cur() && cur().id === id) applyLyrics({ state: "none", lines: [], synced: false }); });
+    .catch(() => { if (cur() && cur().id === id) applyLyrics({ state: "none", lines: [], synced: false, source: "" }); });
+}
+function stopLyricAnim() { if (lyrAnimRaf) { cancelAnimationFrame(lyrAnimRaf); lyrAnimRaf = 0; } }
+function startLyricAnim() {
+  stopLyricAnim();
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) return;
+  const tick = () => {
+    lyrAnimRaf = 0;
+    if ($("#full").hidden || fullTab !== "lirik" || !lyr.synced || lyr.state !== "ok") return;
+    paintLyricProgress();
+    if (!A.paused) lyrAnimRaf = requestAnimationFrame(tick);
+  };
+  if (!A.paused) lyrAnimRaf = requestAnimationFrame(tick);
 }
 function setFullTab(t) {
   fullTab = t;
@@ -1433,13 +1574,16 @@ function setFullTab(t) {
   $("#f-queue").hidden = t !== "antrean";
   $("#tab-lirik").classList.toggle("on", t === "lirik");
   $("#tab-antrean").classList.toggle("on", t === "antrean");
-  if (t === "lirik") { lyr.idx = -1; syncLyrics(true); }
-  else if (t === "antrean") { const c = $("#f-queue .cur"); if (c) c.scrollIntoView({ block: "center", behavior: "auto" }); }
-  else syncLyrics(true);
+  if (t === "lirik") { lyr.idx = -1; syncLyrics(true); startLyricAnim(); }
+  else if (t === "antrean") { stopLyricAnim(); const c = $("#f-queue .cur"); if (c) c.scrollIntoView({ block: "center", behavior: "auto" }); }
+  else { stopLyricAnim(); syncLyrics(true); }
 }
 $("#tab-lirik").onclick = () => setFullTab(fullTab === "lirik" ? "cover" : "lirik");
 $("#tab-antrean").onclick = () => setFullTab(fullTab === "antrean" ? "cover" : "antrean");
 $("#f-expand").onclick = () => setFullTab("cover");
+$("#f-lyrics").addEventListener("scroll", () => { if (!lyrProgScroll) lyrUserScrollUntil = Date.now() + 2200; }, { passive: true });
+$("#f-lyrics").addEventListener("wheel", () => { lyrUserScrollUntil = Date.now() + 2200; }, { passive: true });
+$("#f-lyrics").addEventListener("touchmove", () => { lyrUserScrollUntil = Date.now() + 2200; }, { passive: true });
 $("#f-more").onclick = (e) => { e.stopPropagation(); const s = cur(); if (s) openMenu(e.currentTarget, s); };
 $("#f-bt").onclick = () => toast("Pilih output audio lewat pengaturan Bluetooth ponsel.");
 $("#f-share").onclick = async () => {
