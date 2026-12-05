@@ -1,0 +1,28 @@
+/* Switch gaya iOS 26 (IosSwitch.kt BitChord): kapsul 64x28, thumb pil 40x24 yang melar saat ditekan.
+   Posisi thumb: spring damping .78 stiffness 700. Melar: spring damping .7 stiffness 900 (x1.18). */
+:root { --sw-on: #34c759; --sw-off: rgba(142, 142, 147, .22); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sw-on: #30d158; --sw-off: rgba(142, 142, 147, .36); } }
+:root[data-theme="dark"] { --sw-on: #30d158; --sw-off: rgba(142, 142, 147, .36); }
+
+.item input[type=checkbox], .radio input[type=checkbox] {
+  -webkit-appearance: none; appearance: none;
+  position: relative; flex: none; box-sizing: border-box;
+  width: 64px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 14px;
+  background: var(--sw-off); cursor: pointer; outline: none;
+  transition: background-color .25s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.item input[type=checkbox]:checked, .radio input[type=checkbox]:checked { background: var(--sw-on); }
+.item input[type=checkbox]::before, .radio input[type=checkbox]::before {
+  content: ""; position: absolute; left: 2px; top: 2px; width: 40px; height: 24px; border-radius: 12px;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .28), 0 1px 1px rgba(0, 0, 0, .12);
+  translate: 0 0; scale: 1 1; transform-origin: 0 50%;
+  transition: translate 0.31s linear(0, 0.045, 0.152, 0.287, 0.427, 0.559, 0.675, 0.772, 0.849, 0.907, 0.95, 0.98, 1, 1.012, 1.018, 1.02, 1.019, 1.018, 1.015, 1.012, 1.01, 1.007, 1.005, 1.003, 1.002, 1), scale 0.33s linear(0, 0.065, 0.213, 0.392, 0.567, 0.719, 0.84, 0.928, 0.987, 1.023, 1.041, 1.046, 1.044, 1.037, 1.029, 1.021, 1.014, 1.008, 1.004, 1.001, 0.999, 0.998, 0.998, 0.998, 0.998, 1);
+}
+.item input[type=checkbox]:checked::before, .radio input[type=checkbox]:checked::before { translate: 20px 0; transform-origin: 100% 50%; }
+.item input[type=checkbox]:active::before, .radio input[type=checkbox]:active::before { scale: 1.18 1; }
+.item input[type=checkbox]:focus-visible, .radio input[type=checkbox]:focus-visible { box-shadow: 0 0 0 3px var(--alpha-33, rgba(52, 199, 89, .35)); }
+.item input[type=checkbox]:disabled, .radio input[type=checkbox]:disabled { opacity: .45; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .item input[type=checkbox], .radio input[type=checkbox], .item input[type=checkbox]::before, .radio input[type=checkbox]::before { transition-duration: .01s; }
+}

@@ -1,0 +1,99 @@
+/* Beranda gaya BitChord. Mengacu ke HomeScreen.kt, Common.kt (SectionHeader, ShelfCard, CompactTrackRow),
+   TopPicksShelf.kt (kartu 3:4, Find Your Mood) dan Theme.kt (warna + tipografi). Ukuran dp = px. */
+:root { --bc-bg: #fff; --bc-fg: #000; --bc-sub: #6e6e73; --bc-sv: #f2f2f7; --bc-bd: rgba(0, 0, 0, .15); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bc-bg: #000; --bc-fg: #fff; --bc-sub: #8e8e93; --bc-sv: #1c1c1e; --bc-bd: rgba(255, 255, 255, .15); }
+}
+:root[data-theme="dark"] { --bc-bg: #000; --bc-fg: #fff; --bc-sub: #8e8e93; --bc-sv: #1c1c1e; --bc-bd: rgba(255, 255, 255, .15); }
+
+/* latar halaman sama dengan BitChord (hitam / putih murni) */
+#main:has(.bc-home) { --bg-primary: var(--bc-bg); background: var(--bc-bg); }
+#view:has(.bc-home) { background: var(--bc-bg); }
+
+/* PAGE_GUTTER 16: isi menempel ke tepi layar, tiap baris punya padding 16 sendiri */
+.bc-home { margin: 0 -16px; container-type: inline-size; color: var(--bc-fg); }
+
+/* HomeTitle: logo di atas, tinggi = 34sp * 0,9, rasio 730:484 */
+.bc-title { padding: 8px 16px; }
+.bc-title .lg { display: flex; align-items: center; margin-bottom: 14px; }
+.bc-logo { display: block; height: 30.6px; width: 46.15px; color: var(--bc-fg); fill: currentColor; }
+
+/* SectionHeader: titleMedium + bodyMedium, padding 10 x 16, rak turun 26 */
+.bc-shelf { padding-bottom: 26px; }
+.bc-sh { display: flex; align-items: center; padding: 10px 16px; }
+.bc-sh .tx { flex: 1; min-width: 0; }
+.bc-sh .tx b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 16px; font-weight: 500; letter-spacing: .05px; line-height: 1.2; color: var(--bc-fg); }
+.bc-sh .tx small { display: block; font-size: 14px; font-weight: 400; letter-spacing: .3px; line-height: 1.2; color: var(--bc-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-sh .bc-all { flex: none; padding: 4px 0 4px 12px; font-size: 14px; font-weight: 500; letter-spacing: .1px; color: var(--bc-fg); }
+
+/* ShelfRow: geser samping, berhenti pas di tepi kiri kartu */
+.bc-row { display: flex; gap: 14px; overflow-x: auto; padding: 0 16px; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.bc-row::-webkit-scrollbar { display: none; }
+.bc-row > * { flex: none; scroll-snap-align: start; }
+.bc-row.rec { gap: 12px; }
+
+/* sampul: sudut 12 + garis tepi 1 (thumbnailBorder) */
+.bc-art { position: relative; display: block; overflow: hidden; border-radius: 12px; background: var(--bc-sv); }
+.bc-art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--bc-bd); pointer-events: none; }
+.bc-art img, .bc-art .ph, .bc-art .collage { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.bc-art .gen { width: 100%; height: 100%; border-radius: 0; }
+.bc-art .gen svg { width: 38%; height: 38%; }
+
+/* ShelfCard: lebar 150, judul titleMedium, subjudul bodyMedium */
+.bc-card { display: block; width: 150px; text-align: left; }
+.bc-card .bc-art { width: 150px; height: 150px; }
+.bc-card b, .bc-card small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-card b { margin-top: 10px; font-size: 16px; font-weight: 500; letter-spacing: .05px; line-height: 1.2; color: var(--bc-fg); }
+.bc-card small { font-size: 14px; font-weight: 400; letter-spacing: .3px; line-height: 1.2; color: var(--bc-sub); }
+
+/* RecentShelf: kolom 4 baris, lebar min(88%, 400) */
+.bc-col { width: min(88cqw, 400px); }
+.bcr { display: flex; align-items: center; width: 100%; padding: 4px 0; text-align: left; cursor: pointer; }
+.bcr .bc-art { flex: none; width: 48px; height: 48px; margin-right: 12px; border-radius: 7px; }
+.bcr .tx { flex: 1; min-width: 0; }
+.bcr .tx b, .bcr .tx small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bcr .tx b { font-size: 16px; font-weight: 500; letter-spacing: .05px; line-height: 1.2; color: var(--bc-fg); }
+.bcr .tx small { font-size: 14px; font-weight: 400; letter-spacing: .3px; line-height: 1.2; color: var(--bc-sub); }
+/* RowMoreButton: 36 px, menggantung 14 px ke gutter */
+.bc-more { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-right: -14px; border-radius: 50%; color: var(--bc-sub); }
+.bc-more svg { width: 20px; height: 20px; fill: currentColor; stroke: none; }
+
+/* SearchPlayingBars: pelat 24 sudut 6, tiga batang putih */
+.bc-bars { position: absolute; z-index: 1; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 6px; background: rgba(0, 0, 0, .52); display: none; align-items: flex-end; justify-content: center; gap: 2px; padding-bottom: 5px; }
+.bc-bars i { width: 3px; height: 14px; border-radius: 1.5px; background: #fff; transform-origin: bottom; }
+.bc-bars i:nth-child(1) { transform: scaleY(.38); }
+.bc-bars i:nth-child(2) { transform: scaleY(.78); }
+.bc-bars i:nth-child(3) { transform: scaleY(.52); }
+.cur .bc-art > .bc-bars, .cur.bc-pick > .bc-bars { display: flex; }
+.cur.pl .bc-bars i:nth-child(1) { animation: bcb1 1.04s linear infinite; }
+.cur.pl .bc-bars i:nth-child(2) { animation: bcb2 1.3s linear infinite; }
+.cur.pl .bc-bars i:nth-child(3) { animation: bcb3 1.56s linear infinite; }
+@keyframes bcb1 { 0%, 50%, 100% { transform: scaleY(.38); } 25%, 75% { transform: scaleY(1); } }
+@keyframes bcb2 { 0%, 50%, 100% { transform: scaleY(.78); } 24%, 76% { transform: scaleY(1); } }
+@keyframes bcb3 { 0%, 50%, 100% { transform: scaleY(.52); } 23%, 77% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .cur.pl .bc-bars i { animation: none !important; } }
+
+/* TopPickCard (rilis): rasio 3:4, lebar min(60%, 280), sampul persegi larut ke blur di bawahnya */
+.bc-pick { position: relative; display: block; width: min(60cqw, 280px); aspect-ratio: 3 / 4; overflow: hidden; border-radius: 12px; background: #000; text-align: left; }
+.bc-pick::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--bc-bd); pointer-events: none; }
+.bc-pick .blur { position: absolute; left: 0; right: 0; bottom: 0; height: 42%; overflow: hidden; }
+.bc-pick .blur img, .bc-pick .blur .ph { display: block; width: 100%; height: 100%; object-fit: fill; filter: blur(18px); transform: scale(1.35); }
+.bc-pick .shade { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 60%, rgba(0, 0, 0, .38) 100%), linear-gradient(to bottom, rgba(0, 0, 0, .08), rgba(0, 0, 0, .08) 60%, transparent 60%); }
+.bc-pick .cv { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1; -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); }
+.bc-pick .cv img, .bc-pick .cv .ph { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bc-pick .cap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 0 16px 16px; }
+.bc-pick .cap small, .bc-pick .cap b { display: block; }
+.bc-pick .cap .ey { font-size: 13px; line-height: 16px; font-weight: 400; letter-spacing: .3px; color: rgba(255, 255, 255, .62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bc-pick .cap b { font-size: 17px; line-height: 21px; font-weight: 600; letter-spacing: .05px; color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bc-pick .cap .sb { font-size: 13px; line-height: 16px; font-weight: 400; letter-spacing: .3px; color: rgba(255, 255, 255, .86); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* MoodTile: kotak 150 + nama di bawah, logo kecil di pojok kanan atas */
+.bc-mood .bc-art { background: var(--base); background: radial-gradient(120% 120% at 28% 18%, color-mix(in srgb, var(--hi) 55%, var(--base)), var(--base) 70%); }
+.bc-mood .bc-art .mk { position: absolute; top: 8px; right: 8px; width: 16.6px; height: 11px; color: #fff; fill: currentColor; }
+
+/* kerangka saat memuat (ShimmerBox) */
+.bc-sk { border-radius: 12px; }
+.bc-sk.pick { width: min(60cqw, 280px); aspect-ratio: 3 / 4; }
+.bc-sk.card { width: 150px; height: 150px; }
+.bc-sk.line { height: 16px; border-radius: 6px; width: 40%; margin: 10px 16px; }
+.bc-empty { margin: 0 16px 26px; padding: 14px 16px; border-radius: 12px; background: var(--bc-sv); color: var(--bc-sub); font-size: 14px; letter-spacing: .3px; line-height: 1.35; }
